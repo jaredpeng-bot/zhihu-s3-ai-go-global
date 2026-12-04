@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>B 的工作包 · 前端 / ProjectStore / RAG / 视频</title>
+<style>
+  :root{--ink:#1a1a1a;--sub:#5b6470;--line:#e3e6ea;--bg:#fbfbfa;--brand:#6b3fa0;--soft:#f3ecfb;--warn:#b45309;--warnbg:#fef6e7;--ok:#0f766e;--okbg:#e8f5f3}
+  *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:"PingFang SC","Microsoft YaHei",-apple-system,"Segoe UI",sans-serif;font-size:15px;line-height:1.75}
+  header{background:linear-gradient(135deg,#6b3fa0,#40256b);color:#fff;padding:30px 24px}header .wrap,main,footer{max-width:980px;margin:0 auto}
+  h1{margin:0 0 8px;font-size:25px}.lead{margin:0;color:#e6d9f7;font-size:14px}.meta{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;font-size:12.5px;color:#d9c8ef}
+  main{padding:26px 20px 70px}h2{font-size:19px;margin:34px 0 8px;padding-top:8px;border-top:1px solid var(--line)}h2:first-of-type{border-top:none}
+  h2 .no{color:var(--brand);margin-right:8px}h3{font-size:15.5px;margin:20px 0 7px;padding-left:10px;border-left:3px solid var(--brand)}
+  p{margin:8px 0}.small{font-size:13px;color:var(--sub)}
+  table{width:100%;border-collapse:collapse;margin:11px 0;background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden;font-size:13.5px}
+  th,td{padding:9px 11px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{background:#f6f3f9;font-size:12.8px}tr:last-child td{border-bottom:none}
+  code{font-family:Consolas,Menlo,monospace;font-size:.92em;background:#f1f3f5;padding:1px 5px;border-radius:4px}
+  pre{background:#1d1329;color:#eee4f8;padding:13px 15px;border-radius:8px;overflow-x:auto;font-size:12.4px;line-height:1.6}
+  ul,ol{margin:7px 0 7px 22px;padding:0}li{margin:4px 0}
+  .callout{border:1px solid;border-radius:9px;padding:13px 15px;margin:14px 0;background:#fff;font-size:14px}.callout b.t{display:block;margin-bottom:4px}
+  .info{background:var(--soft);border-color:#ddcdf2}.info b.t{color:var(--brand)}.warn{background:var(--warnbg);border-color:#f3d9a4}.warn b.t{color:var(--warn)}.ok{background:var(--okbg);border-color:#bfe3dd}.ok b.t{color:var(--ok)}
+  footer{max-width:980px;margin:0 auto;padding:20px;border-top:1px solid var(--line);color:var(--sub);font-size:12.5px}
+  @media print{@page{size:A4;margin:14mm}body{background:#fff;font-size:10.5pt}header{padding:16px}main{max-width:none}h2{page-break-after:avoid}table,.callout{page-break-inside:avoid}pre{background:#f6f8fa;color:#1f2328;border:1px solid #ddd}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>B 的工作包：前端 + ProjectStore + RAG + 视频</h1>
+  <p class="lead">你负责“用户看到和摸到的那一层”，以及给 Agent 提供知乎证据的检索服务。OAuth 只做前端 UI；key、后端、回调由 C 负责。</p>
+  <div class="meta"><span>负责人：B</span><span>仓库：zhihu-s3-ai-go-global</span><span>冻结：12/4 23:59</span></div>
+</div></header>
+<main>
+
+<h2><span class="no">01</span>你负责什么</h2>
+<table>
+  <tr><th style="width:30%">交付</th><th>具体</th><th style="width:22%">文件</th></tr>
+  <tr><td><b>前端适配层</b></td><td>`agentChat({role,step,message,state,facts,history})` 接 `/api/chat`；6s 超时；失败切现有模板；citation chip</td><td>`prototype/index_v5.html`</td></tr>
+  <tr><td><b>ProjectStore 双写</b></td><td>LocalStore（localStorage 立即写）+ RemoteStore（`/api/projects/*`，1.5s 防抖）；`pagehide` flush；chip「已同步/保存中/仅本地」</td><td>`prototype/index_v5.html`</td></tr>
+  <tr><td><b>项目码 UI</b></td><td>显示/复制 6 位码；输入 code 换绑（确认替换本地）；远端不可用隐藏</td><td>`prototype/index_v5.html`</td></tr>
+  <tr><td><b>登录 UI</b></td><td>按 `/api/auth/me` 的 `oauth_enabled` 显示/隐藏；登录、退出、二次确认「以 @昵称 继续」；不碰 token</td><td>`prototype/index_v5.html`</td></tr>
+  <tr><td><b>RAG</b></td><td>`/api/knowledge`：market/category 过滤 + 字符 bigram BM25；无结果返回空；引用格式</td><td>`backend/app/rag/`、`backend/app/api/knowledge_api.py`</td></tr>
+  <tr><td><b>角色 prompt</b></td><td>总管/业务员/运营；A 的 runtime 加载；统一引用格式与禁语</td><td>`backend/agent/prompts/`</td></tr>
+  <tr><td><b>90 秒视频</b></td><td>1440×900，字幕，断网拍，回放/示例角标；链接给 C</td><td>`docs/demo/`</td></tr>
+</table>
+
+<h2><span class="no">02</span>你不负责什么</h2>
+<ul>
+  <li>不写 `/api/projects/*`、`/api/auth/zhihu/*`、SQLite（C）。</li>
+  <li>不拿 OAuth App ID/Key、不配回调 URL/HTTPS（C）。</li>
+  <li>不写 Agent runtime/tools/guardrails、不改 `docs/02_CONTRACTS.md`（A）。</li>
+  <li>不写部署脚本、不写产品说明统稿（C）。</li>
+  <li>不要重写 React/Vite；当前就是单文件 HTML。</li>
+</ul>
+
+<h2><span class="no">03</span>你需要谁给什么</h2>
+<table>
+  <tr><th style="width:16%">从谁</th><th>需要</th><th style="width:18%">时间</th></tr>
+  <tr><td>A</td><td>`/api/chat` 的稳定响应：`reply/state_patch/citations/finish_step/warnings/mode`；字段白名单</td><td>16:00</td></tr>
+  <tr><td>C</td><td>`/api/projects/*` 五端点可用；`/api/auth/me` 返回 `oauth_enabled`；公网 URL</td><td>18:00 / 19:00</td></tr>
+  <tr><td>C</td><td>`data/knowledge.json` 先 20 条；每条有 `url/date/grade/marketId/categoryId`</td><td>18:00</td></tr>
+  <tr><td>A/C</td><td>契约字段：`url`（不是 source）、`marketId`、`categoryId`；不要自己加字段</td><td>持续</td></tr>
+</table>
+
+<div class="callout warn"><b class="t">两个最容易写错的点</b>
+<ul style="margin-bottom:0">
+  <li><b>citations 的链接字段是 `url`</b>，不是 `source`；C 的数据和 A 的 chat 都按 `url`。</li>
+  <li><b>OAuth 没有 state</b>：不要写 state 校验；后端用 `oauth_tx` Cookie + 二次确认。你只做 UI。</li>
+</ul></div>
+
+<h2><span class="no">04</span>ProjectStore 规则</h2>
+<ul>
+  <li>业务代码只调用 `ProjectStore`，不直接碰 localStorage 或 fetch。</li>
+  <li>本地先写，UI 不等网络；远端 1.5s 防抖；`visibilitychange`/`pagehide` 补一次。</li>
+  <li>409 不静默覆盖：载入服务端 latest，toast「已在别处更新」。</li>
+  <li>项目码换绑前提示「将替换当前本地进度」，确认才切。</li>
+  <li>远端不可用：隐藏项目码，chip「仅本地」，后台 30s 重试；恢复后补传。</li>
+</ul>
+
+<h2><span class="no">05</span>今晚顺序</h2>
+<ol>
+  <li><b>15:40–16:30</b>：clone；打开 `prototype/index_v5.html`；列出四个调用点；写 `agentChat()` + mock。</li>
+  <li><b>16:30–18:00</b>：接真 `/api/chat`；ProjectStore 双写；项目码 UI；失败/超时/断网三态。</li>
+  <li><b>18:00–19:00</b>：登录/退出/确认 UI；`oauth_enabled=false` 隐藏；移动端回归。</li>
+  <li><b>19:00–21:00</b>：`/api/knowledge` + BM25；三个角色 prompt；名词高亮验收。</li>
+  <li><b>21:00–23:00</b>：录 90 秒视频；链接给 C。</li>
+</ol>
+
+<h2><span class="no">06</span>Git 协作</h2>
+<pre><code>git clone https://github.com/jaredpeng-bot/zhihu-s3-ai-go-global.git
+cd zhihu-s3-ai-go-global
+git switch -c feat/b-project-store
+# 只改 prototype/、backend/app/rag/、backend/agent/prompts/
+git add prototype backend/app/rag backend/agent/prompts
+git commit -m "feat(store): local+remote dual write and project code UI"
+git push -u origin HEAD
+# 开 PR → main；A 或 C review；CI 绿后 squash merge</code></pre>
+<ul>
+  <li>分支：`feat/b-frontend`、`feat/b-store`、`feat/b-rag`、`feat/b-video`；活不过一天。</li>
+  <li>不直接 push main；不 force push；不提交视频/大文件/密钥。</li>
+  <li>改别人目录先发消息；契约不够用找 A。</li>
+</ul>
+
+<h2><span class="no">07</span>验收</h2>
+<ul>
+  <li>在线 10 轮对话不丢状态；刷新仍在；换浏览器输项目码能续接。</li>
+  <li>断网 / 6s 超时 / 无 key：不白屏，切模板，标「离线规则」。</li>
+  <li>每个数字有来源或标「示例」；没有死按钮。</li>
+  <li>登录入口按 `oauth_enabled` 显示；失败隐藏；退出可用。</li>
+  <li>视频 90 秒、1080p、字幕、回放角标。</li>
+</ul>
+
+<div class="callout bad"><b class="t">如果只能保三件</b>前端能打开、`/api/chat` 接通、刷新不丢。RAG 界面和登录 UI 可以后置；视频不能省。</div>
+
+</main>
+<footer>B 工作包 v1.0 · 2026-12-04 · 仓库：https://github.com/jaredpeng-bot/zhihu-s3-ai-go-global<br>接口字段：docs/02_CONTRACTS.md；总计划：docs/总计划_20261204.html</footer>
+</body>
+</html>

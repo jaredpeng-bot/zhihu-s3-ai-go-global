@@ -1,33 +1,37 @@
 # 目录所有权（GitHub CODEOWNERS）
 # 临时状态：B/C 的 GitHub 用户名尚未提供，先全部指向 A，保证 PR 能自动请求评审。
-# 收到用户名后，把 /prototype/、/backend/rag/ 换成 B，把 /data/、/deploy/、/docs/submission/ 换成 C。
+# 收到用户名后：
+#   B 的目录 → @B；C 的目录 → @C；A 的目录保持 @jaredpeng-bot。
 
-# 架构 / 契约 / 仓库规则
-/backend/app/contracts/   @jaredpeng-bot
-/docs/                    @jaredpeng-bot
-/.github/                 @jaredpeng-bot
-/AGENTS.md                @jaredpeng-bot
-/CLAUDE.md                @jaredpeng-bot
+# 架构 / 契约 / 仓库规则 / 集成（A）
+/backend/app/api/chat.py      @jaredpeng-bot
+/backend/app/agent/           @jaredpeng-bot
+/backend/app/core/            @jaredpeng-bot
+/backend/app/main.py          @jaredpeng-bot
+/backend/app/config.py        @jaredpeng-bot
+/backend/app/models.py        @jaredpeng-bot
+/backend/tests/               @jaredpeng-bot
+/backend/evals/               @jaredpeng-bot
+/scripts/init_db.py           @jaredpeng-bot
+/scripts/export_openapi.py    @jaredpeng-bot
+/docs/                        @jaredpeng-bot
+/.github/                     @jaredpeng-bot
+/AGENTS.md                    @jaredpeng-bot
+/CLAUDE.md                    @jaredpeng-bot
 
-# A：后端核心 + API + 测试 + 脚本
-/backend/app/core/        @jaredpeng-bot
-/backend/app/agent/       @jaredpeng-bot
-/backend/app/api/         @jaredpeng-bot
-/backend/app/main.py      @jaredpeng-bot
-/backend/app/db.py        @jaredpeng-bot
-/backend/app/config.py    @jaredpeng-bot
-/backend/app/models.py    @jaredpeng-bot
-/backend/tests/           @jaredpeng-bot
-/backend/evals/           @jaredpeng-bot
-/scripts/                 @jaredpeng-bot
+# B：单文件前端、ProjectStore、RAG、角色 prompt
+/prototype/                          @jaredpeng-bot
+/backend/app/rag/                    @jaredpeng-bot
+/backend/app/knowledge.py            @jaredpeng-bot
+/backend/app/api/knowledge_api.py    @jaredpeng-bot
+/backend/agent/prompts/              @jaredpeng-bot
 
-# C：数据、部署、提交材料（拿到 C 的用户名后替换）
-/backend/app/data/        @jaredpeng-bot
-/data/                    @jaredpeng-bot
-/deploy/                  @jaredpeng-bot
-/docs/submission/         @jaredpeng-bot
-
-# B：前端单文件、RAG、角色 prompt（拿到 B 的用户名后替换）
-/prototype/               @jaredpeng-bot
-/backend/rag/             @jaredpeng-bot
-/backend/agent/prompts/   @jaredpeng-bot
+# C：projects/auth 后端、SQLite、数据、部署、评测、提交材料
+/backend/app/api/projects.py   @jaredpeng-bot
+/backend/app/api/auth.py       @jaredpeng-bot
+/backend/app/db.py             @jaredpeng-bot
+/data/                         @jaredpeng-bot
+/deploy/                       @jaredpeng-bot
+/eval/                         @jaredpeng-bot
+/docs/submission/              @jaredpeng-bot
+/scripts/check_evidence.py     @jaredpeng-bot

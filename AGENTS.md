@@ -16,11 +16,13 @@
 
 | 路径 | Owner | 说明 |
 |---|---|---|
-| `backend/app/api/`、`agent/`、`core/`、`main.py`、`db.py`、`config.py`、`models.py`、`tests/`、`scripts/`、`docs/02_CONTRACTS.md`、`.github/` | A | 契约、Agent、API、集成、提交 |
-| `prototype/index_v5.html`、`backend/rag/`、`backend/agent/prompts/boss.md`、`sales_growth.md`、`ops.md` | B | 前端适配、RAG、角色 prompt、视频 |
-| `data/`、`deploy/`、`eval/`、`docs/submission/`、`scripts/check_evidence.py` | C | 知识库、部署、持久化、评测、提交材料 |
+| `backend/app/api/chat.py`、`agent/`、`core/`、`main.py`、`config.py`、`models.py`、chat 相关 tests、`scripts/{init_db,export_openapi}.py`、`docs/02_CONTRACTS.md`、`.github/` | A | 契约、chat/Agent、集成、提交 |
+| `prototype/index_v5.html`、`backend/app/rag/`、`backend/app/knowledge.py`、`backend/app/api/knowledge_api.py`、`backend/agent/prompts/boss.md`、`sales_growth.md`、`ops.md` | B | 前端、ProjectStore、RAG、角色 prompt、视频 |
+| `backend/app/api/projects.py`、`auth.py`、`db.py`、`data/`、`deploy/`、`eval/`、`docs/submission/`、`scripts/check_evidence.py` | C | 项目/OAuth 后端、持久化、部署、数据、评测、提交材料 |
 
 **一个文件同一时间只有一个写者，人和 AI 都算。** 需要改别人目录，先发请求，不直接动手。
+
+> 交接说明：`projects.py`、`auth.py`、`db.py` 是 A 先搭的骨架，已交给 C；`knowledge.py`、`knowledge_api.py` 交给 B。A 不再修改这些文件。B/C 可以重写实现，但不得改契约字段。
 
 ## 3. 硬规则
 

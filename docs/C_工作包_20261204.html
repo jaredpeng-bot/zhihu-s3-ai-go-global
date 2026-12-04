@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>C 的工作包 · 项目/OAuth/数据/部署/提交</title>
+<style>
+  :root{--ink:#1a1a1a;--sub:#5b6470;--line:#e3e6ea;--bg:#fbfbfa;--brand:#186b3a;--soft:#eaf6ef;--warn:#b45309;--warnbg:#fef6e7;--ok:#0f766e;--okbg:#e8f5f3}
+  *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:"PingFang SC","Microsoft YaHei",-apple-system,"Segoe UI",sans-serif;font-size:15px;line-height:1.75}
+  header{background:linear-gradient(135deg,#186b3a,#0d3f22);color:#fff;padding:30px 24px}header .wrap,main,footer{max-width:980px;margin:0 auto}
+  h1{margin:0 0 8px;font-size:25px}.lead{margin:0;color:#d7efe0;font-size:14px}.meta{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;font-size:12.5px;color:#c6e6d4}
+  main{padding:26px 20px 70px}h2{font-size:19px;margin:34px 0 8px;padding-top:8px;border-top:1px solid var(--line)}h2:first-of-type{border-top:none}
+  h2 .no{color:var(--brand);margin-right:8px}h3{font-size:15.5px;margin:20px 0 7px;padding-left:10px;border-left:3px solid var(--brand)}
+  p{margin:8px 0}.small{font-size:13px;color:var(--sub)}
+  table{width:100%;border-collapse:collapse;margin:11px 0;background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden;font-size:13.5px}
+  th,td{padding:9px 11px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{background:#f2f8f4;font-size:12.8px}tr:last-child td{border-bottom:none}
+  code{font-family:Consolas,Menlo,monospace;font-size:.92em;background:#f1f3f5;padding:1px 5px;border-radius:4px}
+  pre{background:#0d1f15;color:#dff3e6;padding:13px 15px;border-radius:8px;overflow-x:auto;font-size:12.4px;line-height:1.6}
+  ul,ol{margin:7px 0 7px 22px;padding:0}li{margin:4px 0}
+  .callout{border:1px solid;border-radius:9px;padding:13px 15px;margin:14px 0;background:#fff;font-size:14px}.callout b.t{display:block;margin-bottom:4px}
+  .info{background:var(--soft);border-color:#c5e6d1}.info b.t{color:var(--brand)}.warn{background:var(--warnbg);border-color:#f3d9a4}.warn b.t{color:var(--warn)}.ok{background:var(--okbg);border-color:#bfe3dd}.ok b.t{color:var(--ok)}
+  footer{max-width:980px;margin:0 auto;padding:20px;border-top:1px solid var(--line);color:var(--sub);font-size:12.5px}
+  @media print{@page{size:A4;margin:14mm}body{background:#fff;font-size:10.5pt}header{padding:16px}main{max-width:none}h2{page-break-after:avoid}table,.callout{page-break-inside:avoid}pre{background:#f6f8fa;color:#1f2328;border:1px solid #ddd}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>C 的工作包：项目/OAuth 后端 + 数据 + 部署 + 提交</h1>
+  <p class="lead">你负责“让 Demo 有真实证据、能被评委打开、能被验证”，并收口提交材料。OAuth 从拿 key 到回调联调都由你负责；B 只做登录 UI。</p>
+  <div class="meta"><span>负责人：C</span><span>仓库：zhihu-s3-ai-go-global</span><span>冻结：12/4 23:59</span></div>
+</div></header>
+<main>
+
+<h2><span class="no">01</span>你负责什么</h2>
+<table>
+  <tr><th style="width:26%">交付</th><th>具体</th><th style="width:24%">文件</th></tr>
+  <tr><td><b>项目持久化</b></td><td>`/api/projects/*` 五端点：current/create/save 409/resume/delete；6 位项目码；SQLite `projects`</td><td>`backend/app/api/projects.py`、`data/schema.sql`</td></tr>
+  <tr><td><b>OAuth 端到端</b></td><td>赛事页面拿 App ID/Key；`/api/auth/zhihu/*` 五端点；callback/token/user；`oauth_tx` + 二次确认；session</td><td>`backend/app/api/auth.py`</td></tr>
+  <tr><td><b>部署</b></td><td>Docker + CloudBase/云主机 + HTTPS；`data/` 持久卷；重启项目还在；`/api/health`</td><td>`deploy/`</td></tr>
+  <tr><td><b>知识库</b></td><td>18:00 前 20 条可用（100 条有余力再补）；`url/date/grade/marketId/categoryId`</td><td>`data/knowledge.json`</td></tr>
+  <tr><td><b>证据校验/评测</b></td><td>`check_evidence.py` 通过；跑 A 的 10–20 条 cases；只报实测</td><td>`scripts/check_evidence.py`、`eval/report.md`</td></tr>
+  <tr><td><b>产品说明/提交包</b></td><td>8–12 页；必交/选交清单；私有仓库交 zip；测试账号说明</td><td>`docs/submission/`</td></tr>
+</table>
+
+<h2><span class="no">02</span>你不负责什么</h2>
+<ul>
+  <li>不写 Agent runtime/tools/guardrails、不改 `/api/chat`（A）。</li>
+  <li>不改前端交互、不写登录 UI（B）；你只提供接口和回调 URL。</li>
+  <li>不改契约字段（A）；需要字段先发消息。</li>
+  <li>不写规划师 prompt、不录视频（B）。</li>
+</ul>
+
+<h2><span class="no">03</span>你需要谁给什么</h2>
+<table>
+  <tr><th style="width:16%">从谁</th><th>需要</th><th style="width:18%">时间</th></tr>
+  <tr><td>A</td><td>`docs/02_CONTRACTS.md` 的 projects/auth 字段；SQLite schema 骨架；`/api/chat` 冒烟</td><td>16:00</td></tr>
+  <tr><td>B</td><td>最终静态文件 `prototype/index_v5.html`；登录/退出 UI 需要的 `/api/auth/me` 字段</td><td>18:00</td></tr>
+  <tr><td>赛事页面</td><td>创建项目后的 OAuth App ID/App Key、登记的回调 URL</td><td>可能 12/5 10:00 后</td></tr>
+  <tr><td>队长/账号</td><td>CloudBase 或云主机实名账号；把 C 加成管理员</td><td>15:30</td></tr>
+  <tr><td>自己</td><td>确认本机有没有 `zhihu-cli` 授权；没有就让 A 抓原始 JSON</td><td>16:00</td></tr>
+</table>
+
+<h2><span class="no">04</span>OAuth：你负责到哪一步</h2>
+<ol>
+  <li>赛事页面创建项目，拿 `ZHIHU_OAUTH_APP_ID` / `APP_KEY`；登记回调 URL（HTTPS、逐字符一致）。</li>
+  <li>实现 `/api/auth/zhihu/start`、`/callback`、`/confirm`、`/me`、`/logout`；`app_key` 只在后端。</li>
+  <li>回调实测参数是 `authorization_code`（兼容 `code`）；换 token 表单字段用 `code`。</li>
+  <li><b>知乎不返 state</b>：用一次性 `oauth_tx` Cookie（10 分钟）+ 二次确认绑定；不要声称标准 state 校验通过。</li>
+  <li>token 1 小时、无 refresh；过期清 session，提示重新登录。</li>
+  <li>拿不到 key：入口隐藏，匿名 + 项目码照常；12/5 拿到后配置，12/6 重交 v2。</li>
+</ol>
+
+<h2><span class="no">05</span>部署铁律</h2>
+<ul>
+  <li>`data/` 必须持久卷；否则重启丢 projects/sessions。CloudBase 不支持就换云主机。</li>
+  <li>单 uvicorn worker；SQLite 不适合多 worker 并发写。</li>
+  <li>`app.db` 不进 git、不进镜像；部署前备份。</li>
+  <li>OAuth 回调 URL 定稿后不要换域名；换了要回赛事页面改登记。</li>
+  <li>App Key/LLM Key 只进 Secret，不进 Dockerfile、不进日志。</li>
+</ul>
+
+<h2><span class="no">06</span>今晚顺序</h2>
+<ol>
+  <li><b>15:40–16:30</b>：clone；确认部署账号/持久卷；开 20 条知识库；确认 CLI 授权。</li>
+  <li><b>16:30–18:00</b>：projects 五端点联调；Docker 部署；`/api/health`；手机 4G 打开。</li>
+  <li><b>18:00–18:30</b>：`data/` 持久卷 + 重启容器验证；项目码换浏览器续接。</li>
+  <li><b>18:30–19:00</b>：OAuth key/回调；有 key 真人联调；没 key 隐藏入口。</li>
+  <li><b>19:00–20:30</b>：评测/证据校验；产品说明骨架。</li>
+  <li><b>20:30–23:59</b>：说明定稿、提交包、截图；只修阻断。</li>
+</ol>
+
+<h2><span class="no">07</span>Git 协作</h2>
+<pre><code>git clone https://github.com/jaredpeng-bot/zhihu-s3-ai-go-global.git
+cd zhihu-s3-ai-go-global
+git switch -c feat/c-projects-auth
+# 只改 backend/app/api/projects.py、auth.py、data/、deploy/、docs/submission/
+git add backend/app/api/projects.py backend/app/api/auth.py data deploy docs/submission
+git commit -m "feat(projects): sqlite persistence and project code"
+git push -u origin HEAD
+# 开 PR → main；A 或 B review；CI 绿后 squash merge</code></pre>
+<ul>
+  <li>分支：`feat/c-projects`、`feat/c-oauth`、`feat/c-deploy`、`feat/c-submission`。</li>
+  <li>不直接 push main；不 force push；不提交 `.env`/`*.db`/`data/raw/`。</li>
+  <li>契约不够用找 A；不要自己加字段。</li>
+</ul>
+
+<h2><span class="no">08</span>验收</h2>
+<ul>
+  <li>手机 4G 打开公网 URL；`/api/health` 返回 `ok=true`、`db=ok`、`knowledge_items>0`。</li>
+  <li>创建项目 → 刷新仍在 → 重启容器 → 项目码仍能续接。</li>
+  <li>换浏览器输项目码能看到同一份 facts。</li>
+  <li>OAuth 有 key：登录/退出/过期可用；没 key：入口隐藏。</li>
+  <li>证据校验通过；评测只写实测；提交包六件齐全。</li>
+</ul>
+
+<div class="callout warn"><b class="t">最容易翻车</b>CloudBase 容器无持久卷；OAuth 回调 URL 与登记差一个斜杠；CI 不跑 Docker build 却以为它会兜底。三件事都要手工验证。</div>
+
+</main>
+<footer>C 工作包 v1.0 · 2026-12-04 · 仓库：https://github.com/jaredpeng-bot/zhihu-s3-ai-go-global<br>接口字段：docs/02_CONTRACTS.md；总计划：docs/总计划_20261204.html</footer>
+</body>
+</html>

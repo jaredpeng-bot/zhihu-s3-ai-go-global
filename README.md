@@ -3,7 +3,7 @@
 > 知乎黑客松 S3 · 3 人队 · 提交窗口 12/5 10:00 – 12/7 10:00
 > 仓库：<https://github.com/jaredpeng-bot/zhihu-s3-ai-go-global>（Private）
 > 产品权威：`../00_项目总览.html`、`../02_产品架构.html`
-> 工程/协作权威：`docs/08_开工与分工流程_20261204.html`、`docs/02_CONTRACTS.md`
+> 工程/协作权威：`docs/总计划_20261204.html`、A/B/C 工作包、`docs/02_CONTRACTS.md`
 
 ---
 
@@ -71,8 +71,13 @@ uvicorn app.main:app --reload --app-dir backend --port 8000
 │   └── README.md
 ├── docs/
 │   ├── 02_CONTRACTS.md      # 当前接口契约
+│   ├── 总计划_20261204.html
+│   ├── A_工作包_20261204.html
+│   ├── B_工作包_20261204.html
+│   ├── C_工作包_20261204.html
 │   ├── 08_开工与分工流程_20261204.html
-│   └── briefs/              # B/C 工作包（含 12/4 增补）
+│   ├── 09_今晚任务板_20261204.md
+│   └── briefs/archive_20261203/   # 旧 B/C brief，仅存档
 ├── scripts/
 │   ├── init_db.py
 │   ├── export_openapi.py
@@ -101,9 +106,9 @@ uvicorn app.main:app --reload --app-dir backend --port 8000
 
 | 代号 | 主责 | 目录 |
 |---|---|---|
-| **A** | 契约、Agent、`/api/chat`、`/api/projects`、`/api/auth`、集成与提交 | `backend/app/{api,agent,core}`、`scripts/`、`docs/02_CONTRACTS.md` |
-| **B** | 单文件前端、ProjectStore 双写、名词高亮、RAG、角色 prompt、视频 | `prototype/`、`backend/rag/`、`backend/agent/prompts/` |
-| **C** | 知识库、部署、持久卷、评测、产品说明、提交包 | `data/`、`deploy/`、`eval/`、`docs/submission/` |
+| **A** | 契约、Agent、`/api/chat`、集成与提交 | `backend/app/api/chat.py`、`backend/app/agent/`、`docs/02_CONTRACTS.md` |
+| **B** | 单文件前端、ProjectStore、项目码/登录 UI、RAG、角色 prompt、视频 | `prototype/`、`backend/app/rag/`、`backend/agent/prompts/` |
+| **C** | `/api/projects`、`/api/auth`、OAuth key、SQLite 持久化、知识库、部署、评测、产品说明/提交包 | `backend/app/api/projects.py`、`auth.py`、`data/`、`deploy/`、`eval/`、`docs/submission/` |
 
 ---
 
@@ -121,10 +126,13 @@ uvicorn app.main:app --reload --app-dir backend --port 8000
 
 | 文档 | 用途 |
 |---|---|
-| `docs/08_开工与分工流程_20261204.html` | 谁先建什么、依赖链、B/C 分工、OAuth/存储决策、兜底 |
-| `docs/09_今晚任务板_20261204.md` | A/B/C 今晚可勾选任务、同步点、外部输入 |
+| `docs/总计划_20261204.html` | **唯一总计划**：目标、范围、架构、分工、里程碑、git 规则、兜底 |
+| `docs/A_工作包_20261204.html` | A 与用户一起写：契约、chat/agent、guards、eval、集成、提交 |
+| `docs/B_工作包_20261204.html` | B 自己搞：前端、ProjectStore、项目码/登录 UI、RAG、视频 |
+| `docs/C_工作包_20261204.html` | C 自己搞：projects/auth 后端、OAuth key、数据、部署、评测、提交包 |
+| `docs/09_今晚任务板_20261204.md` | 可勾选任务、同步点、外部输入 |
 | `docs/02_CONTRACTS.md` | 当前接口与字段；改契约先改这里 |
 | `docs/01_ARCHITECTURE.md` | 当前分层、请求流、存储、离线、安全 |
-| `docs/briefs/B_前端_RAG_OAuth.html` | B 的交付包（含 12/4 增补） |
-| `docs/briefs/C_数据_部署_评测_提交.html` | C 的交付包（含 12/4 增补） |
-| `docs/05_SUBMISSION.md` | 提交物与检查清单（时间以 08 为准） |
+| `docs/08_开工与分工流程_20261204.html` | 详细依赖、等待窗口、兜底（参考，分工以工作包为准） |
+| `docs/briefs/archive_20261203/` | 旧 B/C brief，仅存档参考 |
+| `docs/05_SUBMISSION.md` | 提交物与检查清单（时间以总计划为准） |

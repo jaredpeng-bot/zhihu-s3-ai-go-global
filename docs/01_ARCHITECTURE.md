@@ -18,8 +18,8 @@
 |---|---|---|---|
 | 前端 | `prototype/index_v5.html` | 9 步引导、规划师、业务员/运营、名词抽屉、今日关键、ProjectStore 适配 | B |
 | API | `backend/app/api/chat.py` | `POST /api/chat`：角色 prompt、`state_patch`、引用、护栏 | A |
-| 项目存储 | `backend/app/api/projects.py` | `projects` 表 CRUD、6 位项目码、version 409 | A |
-| 认证 | `backend/app/api/auth.py` | 知乎 OAuth start/callback/confirm/me/logout | A |
+| 项目存储 | `backend/app/api/projects.py` | `projects` 表 CRUD、6 位项目码、version 409 | C |
+| 认证 | `backend/app/api/auth.py` | 知乎 OAuth start/callback/confirm/me/logout；App ID/Key | C |
 | 检索 | `backend/app/knowledge.py` | `data/knowledge.json` + 字符 bigram BM25 | B 实现，C 供数 |
 | 数据 | `data/knowledge.json`、`data/schema.sql` | 知识库、SQLite 表结构 | C / A |
 | 部署 | `deploy/` | Docker、持久卷、HTTPS | C |

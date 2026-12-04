@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A 的工作包 · Agent / 契约 / 集成</title>
+<style>
+  :root{--ink:#1a1a1a;--sub:#5b6470;--line:#e3e6ea;--bg:#fbfbfa;--brand:#0b5cad;--soft:#eaf2fb;--warn:#b45309;--warnbg:#fef6e7;--ok:#0f766e;--okbg:#e8f5f3}
+  *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:"PingFang SC","Microsoft YaHei",-apple-system,"Segoe UI",sans-serif;font-size:15px;line-height:1.75}
+  header{background:linear-gradient(135deg,#0b5cad,#123c63);color:#fff;padding:30px 24px}header .wrap,main,footer{max-width:980px;margin:0 auto}
+  h1{margin:0 0 8px;font-size:25px}.lead{margin:0;color:#cfe0f2;font-size:14px}.meta{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;font-size:12.5px;color:#bcd4ec}
+  main{padding:26px 20px 70px}h2{font-size:19px;margin:34px 0 8px;padding-top:8px;border-top:1px solid var(--line)}h2:first-of-type{border-top:none}
+  h2 .no{color:var(--brand);margin-right:8px}h3{font-size:15.5px;margin:20px 0 7px;padding-left:10px;border-left:3px solid var(--brand)}
+  p{margin:8px 0}.small{font-size:13px;color:var(--sub)}
+  table{width:100%;border-collapse:collapse;margin:11px 0;background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden;font-size:13.5px}
+  th,td{padding:9px 11px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{background:#f4f6f8;font-size:12.8px}tr:last-child td{border-bottom:none}
+  code{font-family:Consolas,Menlo,monospace;font-size:.92em;background:#f1f3f5;padding:1px 5px;border-radius:4px}
+  pre{background:#0f1720;color:#e6edf3;padding:13px 15px;border-radius:8px;overflow-x:auto;font-size:12.4px;line-height:1.6}
+  ul,ol{margin:7px 0 7px 22px;padding:0}li{margin:4px 0}
+  .callout{border:1px solid;border-radius:9px;padding:13px 15px;margin:14px 0;background:#fff;font-size:14px}.callout b.t{display:block;margin-bottom:4px}
+  .info{background:var(--soft);border-color:#c9ddf2}.info b.t{color:var(--brand)}.warn{background:var(--warnbg);border-color:#f3d9a4}.warn b.t{color:var(--warn)}.ok{background:var(--okbg);border-color:#bfe3dd}.ok b.t{color:var(--ok)}
+  footer{max-width:980px;margin:0 auto;padding:20px;border-top:1px solid var(--line);color:var(--sub);font-size:12.5px}
+  @media print{@page{size:A4;margin:14mm}body{background:#fff;font-size:10.5pt}header{padding:16px}main{max-width:none}h2{page-break-after:avoid}table,.callout{page-break-inside:avoid}pre{background:#f6f8fa;color:#1f2328;border:1px solid #ddd}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>A 的工作包：契约 + Agent + 集成 + 提交</h1>
+  <p class="lead">你负责“后端判断层”和最终收口；前端、projects/auth、部署、计划书分别交给 B/C。A 的实现后面和用户一起写，不由 AI 代写。</p>
+  <div class="meta"><span>负责人：A</span><span>仓库：zhihu-s3-ai-go-global</span><span>冻结：12/4 23:59</span></div>
+</div></header>
+<main>
+
+<h2><span class="no">01</span>你负责什么</h2>
+<table>
+  <tr><th style="width:26%">模块</th><th>具体</th><th style="width:26%">文件</th></tr>
+  <tr><td><b>契约</b></td><td>`/api/chat`、`/api/knowledge`、`/api/projects/*`、`/api/auth/*` 的字段与错误码；只有你能改</td><td>`docs/02_CONTRACTS.md`、`scripts/export_openapi.py`</td></tr>
+  <tr><td><b>`/api/chat`</b></td><td>角色 prompt、工具循环、`state_patch`、citations、`finish_step`、warnings</td><td>`backend/app/api/chat.py`、`backend/app/agent/`</td></tr>
+  <tr><td><b>护栏</b></td><td>数字不编、缺数据拒答、禁语、字段白名单；模型只能提议，不能直接写库</td><td>`backend/app/agent/guardrails.py`</td></tr>
+  <tr><td><b>trace</b></td><td>每步工具调用、输入摘要、数字来源；落 `logs/trace/*.jsonl`</td><td>`backend/app/agent/trace.py`</td></tr>
+  <tr><td><b>评测</b></td><td>10–20 条 cases；覆盖改预算、换市场、缺数据拒答、禁语、引用缺失、离线</td><td>`eval/cases.yaml`</td></tr>
+  <tr><td><b>集成</b></td><td>B/C 的分支合回 main；黄金路径冒烟；断网演练</td><td>—</td></tr>
+  <tr><td><b>提交</b></td><td>代码 zip、README、团队信息、回执截图</td><td>—</td></tr>
+</table>
+
+<h2><span class="no">02</span>你不负责什么</h2>
+<ul>
+  <li>不写 `prototype/index_v5.html`（B）；不改前端交互。</li>
+  <li>不写 `/api/projects/*`、`/api/auth/zhihu/*`、SQLite 持久化（C）。</li>
+  <li>不拿 OAuth App ID/Key、不配回调 URL（C）。</li>
+  <li>不写 RAG 检索（B）、不抓知识库（C）。</li>
+  <li>不写产品说明统稿、不录视频（C/B）。</li>
+</ul>
+
+<h2><span class="no">03</span>你需要谁给什么</h2>
+<table>
+  <tr><th style="width:18%">从谁</th><th>需要</th><th style="width:20%">时间</th></tr>
+  <tr><td>B</td><td>前端实际发送的 `state/facts/history` 形状；哪些字段是前端已算好的（unitCost/suggestPrice 等）</td><td>16:00</td></tr>
+  <tr><td>C</td><td>`/api/projects/*` 可用；`/api/auth/me` 的 `oauth_enabled`；公网 URL；知识库 20 条</td><td>18:00 / 18:30</td></tr>
+  <tr><td>C</td><td>OAuth 的 `session_id` 行为；登录后项目绑定结果（你只写 chat，不碰 auth）</td><td>19:00</td></tr>
+  <tr><td>用户</td><td>LLM Key / base_url / model；拍板工具清单与禁语</td><td>15:30</td></tr>
+</table>
+
+<h2><span class="no">04</span>当前代码状态（骨架，不是成品）</h2>
+<ul>
+  <li>`backend/app/api/chat.py`：目前是“一次 LLM 调用 + citations + 离线模板”的 MVP；<b>还没有工具循环和四条护栏</b>。</li>
+  <li>`backend/app/knowledge.py`：字符 bigram BM25；B 可以接手或复用。</li>
+  <li>`backend/app/api/projects.py`、`auth.py`：A 先搭的骨架，<b>归 C 接手</b>；A 不再改。</li>
+  <li>`backend/tests`：5 个基础测试全绿；A 补 chat/guard 测试。</li>
+</ul>
+
+<h2><span class="no">05</span>今晚顺序</h2>
+<ol>
+  <li><b>15:40–16:00</b>：和 B/C 对齐 `02_CONTRACTS.md`；确认 `state_patch` 白名单与 citations 字段（`url` 不是 source）。</li>
+  <li><b>16:00–18:00</b>：`/api/chat` 工具循环：`update_profile` / `select_market` / `select_category` / `mark_step_done`；工具只返回事实，数字由前端/规则算。</li>
+  <li><b>18:00–19:00</b>：护栏：数字溯源、缺数据拒答、禁语、字段白名单；trace 至少 4 类事件。</li>
+  <li><b>19:00–20:30</b>：评测 cases 10–20 条；断网/超时/无 key 回退；和 B 联调。</li>
+  <li><b>20:30–21:00</b>：集成冒烟，冻结。</li>
+  <li><b>21:00–23:59</b>：打包 zip、README、提交信息；只修阻断。</li>
+</ol>
+
+<h2><span class="no">06</span>Git 协作</h2>
+<pre><code>git switch main && git pull --rebase
+git switch -c feat/a-chat-tools
+# 只改 backend/app/api/chat.py、backend/app/agent/、eval/
+git add backend/app/api/chat.py backend/app/agent eval
+git commit -m "feat(chat): add tool loop and number guard"
+git push -u origin HEAD
+# 开 PR → main；B 或 C review；CI 绿后 squash merge</code></pre>
+<ul>
+  <li>契约改动单独一个 PR，标题 `contract: ...`，合并后通知全员。</li>
+  <li>不直接 push main；不 force push；不提交 `.env`/`*.db`。</li>
+  <li>多开 AI 窗口用 `git worktree`。</li>
+</ul>
+
+<h2><span class="no">07</span>验收</h2>
+<ul>
+  <li>`/api/chat` 对 10 条消息稳定返回；非法 `state_patch` 被忽略；编造数字被拦。</li>
+  <li>无 key / 超时返回 `mode=offline`，前端可继续。</li>
+  <li>trace 能说明每一步用了什么工具、数字从哪来。</li>
+  <li>`pytest` + `ruff` 全绿；CI 绿。</li>
+</ul>
+
+<div class="callout warn"><b class="t">最容易翻车</b>模型输出数字/承诺；`state_patch` 一把梭覆盖；chat 超时前端白屏。三者都用“字段白名单 + 数字溯源 + 6s 超时回退”兜住。</div>
+
+</main>
+<footer>A 工作包 v1.0 · 2026-12-04 · 仓库：https://github.com/jaredpeng-bot/zhihu-s3-ai-go-global<br>接口字段：docs/02_CONTRACTS.md；总计划：docs/总计划_20261204.html</footer>
+</body>
+</html>

@@ -122,6 +122,7 @@ uvicorn app.main:app --reload --app-dir backend --port 8000
 | 文档 | 用途 |
 |---|---|
 | `docs/08_开工与分工流程_20261204.html` | 谁先建什么、依赖链、B/C 分工、OAuth/存储决策、兜底 |
+| `docs/09_今晚任务板_20261204.md` | A/B/C 今晚可勾选任务、同步点、外部输入 |
 | `docs/02_CONTRACTS.md` | 当前接口与字段；改契约先改这里 |
 | `docs/01_ARCHITECTURE.md` | 当前分层、请求流、存储、离线、安全 |
 | `docs/briefs/B_前端_RAG_OAuth.html` | B 的交付包（含 12/4 增补） |

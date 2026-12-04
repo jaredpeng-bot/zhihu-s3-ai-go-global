@@ -1,6 +1,5 @@
 # 目录所有权（GitHub CODEOWNERS）
-# B 已确认：@dongzichen4206-hub。C 的 GitHub 用户名待确认，暂指向 A。
-# C 确认后：把 C 的目录换成 @C；A 的目录保持 @jaredpeng-bot。
+# B：@dongzichen4206-hub；C：@Sherlockhom3；A：@jaredpeng-bot。
 
 # 架构 / 契约 / 仓库规则 / 集成（A）
 /backend/app/api/chat.py      @jaredpeng-bot
@@ -26,11 +25,11 @@
 /backend/agent/prompts/              @dongzichen4206-hub
 
 # C：projects/auth 后端、SQLite、数据、部署、评测、提交材料
-/backend/app/api/projects.py   @jaredpeng-bot
-/backend/app/api/auth.py       @jaredpeng-bot
-/backend/app/db.py             @jaredpeng-bot
-/data/                         @jaredpeng-bot
-/deploy/                       @jaredpeng-bot
-/eval/                         @jaredpeng-bot
-/docs/submission/              @jaredpeng-bot
-/scripts/check_evidence.py     @jaredpeng-bot
+/backend/app/api/projects.py   @Sherlockhom3
+/backend/app/api/auth.py       @Sherlockhom3
+/backend/app/db.py             @Sherlockhom3
+/data/                         @Sherlockhom3
+/deploy/                       @Sherlockhom3
+/eval/                         @Sherlockhom3
+/docs/submission/              @Sherlockhom3
+/scripts/check_evidence.py     @Sherlockhom3

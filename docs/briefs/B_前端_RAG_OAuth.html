@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>B 的工作包 · 前端体验 + RAG + OAuth｜知乎黑客松 S3</title>
+<style>
+  :root{--ink:#16201c;--muted:#5f6f69;--line:#dfe7e3;--bg:#f4f7f5;--card:#fff;--brand:#0f6b53;--brand2:#0b5cad;--soft:#e9f4ef;--soft2:#eaf2fb;--warn:#a16207;--red:#b91c1c}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"PingFang SC","Microsoft YaHei",-apple-system,"Segoe UI",sans-serif;font-size:14px;line-height:1.7}
+  .wrap{max-width:980px;margin:0 auto;padding:28px 20px 70px}
+  header{background:linear-gradient(135deg,#0f6b53,#0b4c3b);color:#fff;border-radius:16px;padding:26px 28px;margin-bottom:20px}
+  header .k{font-size:11px;letter-spacing:.14em;opacity:.8;font-weight:700}
+  header h1{margin:4px 0 8px;font-size:27px;line-height:1.3}
+  header p{margin:0;color:#d7ece4;font-size:13.5px}
+  .meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+  .meta span{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);padding:3px 10px;border-radius:99px;font-size:11.5px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:19px 22px;margin-bottom:14px;box-shadow:0 1px 2px rgba(20,40,32,.03)}
+  h2{font-size:19px;margin:0 0 10px;letter-spacing:-.2px}
+  h3{font-size:15px;margin:18px 0 7px}
+  h4{font-size:13.5px;margin:14px 0 5px}
+  p{margin:6px 0}
+  ul,ol{margin:6px 0;padding-left:20px}
+  li{margin:3px 0}
+  .muted{color:var(--muted)}
+  .small{font-size:12.5px}
+  .xs{font-size:11.5px}
+  .code{font-family:ui-monospace,Consolas,monospace;font-size:12.2px;background:#eef3f0;padding:1px 6px;border-radius:5px}
+  pre{background:#10251e;color:#dff3ea;padding:14px 16px;border-radius:10px;overflow:auto;font-size:12px;line-height:1.55}
+  table{width:100%;border-collapse:collapse;font-size:12.7px;margin:8px 0}
+  th,td{border-bottom:1px solid #e9efec;padding:8px 9px;text-align:left;vertical-align:top}
+  th{background:#f7faf8;color:#374842;font-weight:700}
+  .tag{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:700}
+  .p0{background:#e9f7ee;color:#15803d}
+  .p1{background:#fef7e6;color:#a16207}
+  .p2{background:#eef2f0;color:#61706b}
+  .callout{border-left:3.5px solid var(--brand);background:var(--soft);padding:10px 13px;border-radius:0 10px 10px 0;margin:10px 0;font-size:13px}
+  .callout.warn{border-left-color:var(--warn);background:#fef7e6;color:#6e4204}
+  .callout.blue{border-left-color:var(--brand2);background:var(--soft2);color:#153d6e}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .box{border:1px solid var(--line);border-radius:11px;padding:12px 14px;background:#fafcfb}
+  .box b{display:block;margin-bottom:4px;color:var(--brand)}
+  .check{list-style:none;padding-left:0}
+  .check li{padding-left:22px;position:relative}
+  .check li:before{content:"□";position:absolute;left:0;color:var(--brand);font-weight:800}
+  .steps{counter-reset:s;padding-left:0;list-style:none}
+  .steps li{counter-increment:s;padding:8px 0 8px 34px;position:relative;border-bottom:1px dashed #e6ece9}
+  .steps li:last-child{border-bottom:0}
+  .steps li:before{content:counter(s);position:absolute;left:0;top:8px;width:24px;height:24px;border-radius:50%;background:var(--soft);color:var(--brand);display:grid;place-items:center;font-weight:800;font-size:12px}
+  .foot{margin-top:18px;color:var(--muted);font-size:11.5px;text-align:center}
+  @media(max-width:720px){.grid{grid-template-columns:1fr}header h1{font-size:22px}.wrap{padding:16px 12px 50px}}
+  @media print{body{background:#fff}.card{box-shadow:none}header{background:#0f6b53}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="k">知乎黑客松 S3 · AI × 出海 · 交付 Brief</div>
+  <h1>B 的工作包：前端体验 + RAG + 知乎 OAuth</h1>
+  <p>你负责“用户看到和摸到的那一层”，以及给 Agent 提供知乎证据的检索服务。OAuth 作为加分项，做不成不阻塞主 Demo。</p>
+  <div class="meta">
+    <span>负责人：B</span><span>代码语言：JS + Python</span><span>冻结：12/4 23:59</span><span>上传：12/5 10:00</span>
+  </div>
+</header>
+
+<div class="card" style="border-color:#f3d9a4;background:#fef6e7">
+  <h2>2026-12-04 15:20 增补（优先级高于下文）</h2>
+  <ul class="small">
+    <li><b>当前基线</b>是 <span class="code">prototype/index_v5.html</span>（桌面 v4，已入库）；旧的 11/29 七屏原型已归档，不要再用。</li>
+    <li><b>新增 ProjectStore</b>：同一份 <span class="code">ProjectState</span> 配两个适配器——LocalStore（localStorage，立即写）+ RemoteStore（<span class="code">/api/projects/*</span>，1.5s 防抖）。业务代码不直接碰 localStorage/fetch。</li>
+    <li><b>新增项目码 UI</b>：6 位码，换设备续接；远端不可用时隐藏入口，chip 显示「仅本地」。</li>
+    <li><b>OAuth 分工改了</b>：后端 start/callback/confirm/me/logout 由 A 写；你只做前端登录/退出/确认绑定 UI，按 <span class="code">/api/auth/me</span> 的 <span class="code">oauth_enabled</span> 显示或隐藏。App Key 不归你，也不要碰。</li>
+    <li><b>知乎回调不返 state</b>：不要按旧文写 state 校验，会永远失败；后端用 <span class="code">oauth_tx</span> Cookie + 二次确认。你只负责「以 @昵称 继续」这一步。</li>
+    <li><b>chat 仍无状态</b>，但 OAuth 有服务端 session；两者不要混。</li>
+    <li><b>时间改为</b>：18:00 前端适配 + ProjectStore 接通；19:00 登录 UI；21:00 角色 prompt；23:00 视频。旧文 12:00/15:00 已过期。</li>
+    <li>字段以 <span class="code">docs/02_CONTRACTS.md</span> 为准：<span class="code">url</span>（不是 source）、<span class="code">marketId</span>、<span class="code">categoryId</span>。</li>
+  </ul>
+</div>
+
+<div class="card">
+  <h2>0. 先读这 4 件事</h2>
+  <div class="grid">
+    <div class="box"><b>产品是什么</b>给零基础个人用的“AI 外贸团队”工作台：规划师陪 3 步出外贸规划 → 业务员带供应商 → 运营带获客 → 生意与数据。</div>
+    <div class="box"><b>当前基线</b>单文件原型 <span class="code">prototype/index_v5.html</span>（由 A 从桌面 v5 同步）。已有离线规则、规划师三步、聚光引导、名词高亮、右侧总管。</div>
+    <div class="box"><b>后端是什么</b>FastAPI 薄后端：<span class="code">/api/chat</span>（角色化 Agent）、<span class="code">/api/knowledge</span>（你负责）、<span class="code">/api/health</span>。对话走前端 state 快照，不做服务端会话。</div>
+    <div class="box"><b>官方硬要求</b>公网可操作 Demo + 产品说明计划书；OAuth 是“推荐”不是强制；有登录就必须给测试账号且不暴露真实数据。</div>
+  </div>
+  <div class="callout warn"><b>你的边界：</b>不写 Agent runtime、tools、guardrails、部署脚本、计划书统稿。你改 <span class="code">prototype/</span>、<span class="code">backend/rag/</span>、<span class="code">backend/agent/prompts/boss.md</span> 与 <span class="code">sales_growth.md</span>。不要改 <span class="code">backend/agent/runtime.py</span>、<span class="code">tools.py</span>、<span class="code">guardrails.py</span>。</div>
+</div>
+
+<div class="card">
+  <h2>1. 你的 5 个交付（按优先级）</h2>
+  <table>
+    <thead><tr><th>编号</th><th>交付</th><th>优先级</th><th>截止</th><th>验收</th></tr></thead>
+    <tbody>
+      <tr><td>B1</td><td>前端 API 适配层：在线/离线、state_patch、loading/error、引用 chip</td><td><span class="tag p0">P0</span></td><td>12/4 12:00</td><td>API 在线/断网/超时三种都能走；10 轮对话不丢状态</td></tr>
+      <tr><td>B2</td><td>专业名词高亮 + 点击解释的验收与移动端适配</td><td><span class="tag p0">P0</span></td><td>12/4 12:00</td><td>FOB/MOQ/REACH 等蓝色虚线；点击右侧滑出词条；移动端可用</td></tr>
+      <tr><td>B3</td><td>RAG 服务：<span class="code">/api/knowledge</span>，BM25/关键词检索 + 引用格式</td><td><span class="tag p0">P0</span></td><td>12/4 15:00</td><td>20 条查询有结果；每条带 source/date/grade；无结果返回空不编造</td></tr>
+      <tr><td>B4</td><td>总管 + 业务员 + 运营的 prompt 与引用话术</td><td><span class="tag p0">P0</span></td><td>12/4 15:00</td><td>总管能答 App 用法/订单/今日；业务员/运营不越界</td></tr>
+      <tr><td>B5</td><td>知乎 OAuth 登录（P1，做不成走匿名体验）</td><td><span class="tag p1">P1</span></td><td>12/4 18:00</td><td>有凭据则能登录/登出；无凭据则隐藏入口并在计划书写“预留”</td></tr>
+      <tr><td>B6</td><td>90 秒演示视频（录制、字幕、上传公开链接）</td><td><span class="tag p1">P1</span></td><td>12/4 21:00</td><td>能完整展示三步规划→供应商→获客→引用；无真实隐私</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="card">
+  <h2>2. B1：前端 API 适配层（最重要）</h2>
+  <p>目标：让 v5 原型在“后端在线”时用真实 Agent，断网/超时/无 key 时无缝回退到现有离线规则，用户不白屏、不丢状态。</p>
+
+  <h3>2.1 接入点</h3>
+  <ul>
+    <li>规划师：<span class="code">sendPlanner5()</span>（新手起步三步 + 个人信息表对话）</li>
+    <li>总管：<span class="code">askBoss4()</span></li>
+    <li>业务员/运营：AI 团队页与阶段引导问答</li>
+  </ul>
+  <p>新增一个适配函数，例如 <span class="code">agentChat({role, step, message, state, facts, history})</span>，内部：</p>
+  <ol class="steps">
+    <li>把当前 <span class="code">state</span> 裁剪成快照：profile、memory、marketId、categoryId、approvals、supplierId、customerId；不要塞整份 localStorage。</li>
+    <li>把前端已算好的 facts 一起发：<span class="code">profileSummary / unitCost / suggestPrice / floorPrice / planRows / todayEvents</span>。</li>
+    <li>带最近 10–12 条对话；用 <span class="code">AbortController</span> 设 6 秒超时。</li>
+    <li>成功后：合并 <span class="code">state_patch</span> → 重算 plan → rerender；把 <span class="code">citations</span> 存进消息对象。</li>
+    <li>失败/超时：调用现有 <span class="code">plannerReplyFor5()</span> / <span class="code">bossAnswer4()</span> 等模板，顶部显示“离线规则”。</li>
+  </ol>
+
+  <h3>2.2 state_patch 合并规则</h3>
+  <pre>{
+  "reply": "我记下了：……",
+  "state_patch": {
+    "profile": { "budget": 50000 },
+    "memory": { "known": ["budget"], "loss": 10000 },
+    "marketId": "DE",
+    "categoryId": "pet-leash"
+  },
+  "citations": [
+    { "id": "zh-001", "title": "德国宠物用品合规", "snippet": "…",
+      "source": "https://www.zhihu.com/question/…", "date": "2026-11-20", "grade": "B" }
+  ],
+  "finish_step": 1,
+  "warnings": ["供应商报价未核验"]
+}</pre>
+  <ul>
+    <li>只合并白名单字段；未知字段忽略，不要 <span class="code">Object.assign(state, patch)</span> 一把梭。</li>
+    <li>profile 里 budget/time/risk 等硬约束变化时，调用现有 <span class="code">invalidateFacts()</span>，与离线规则保持一致。</li>
+    <li><span class="code">finish_step</span> 非空时，调用前端已有的 <span class="code">finishStep5(step)</span> / <span class="code">buildStepPlan5</span>，不要后端生成计划文本。</li>
+  </ul>
+
+  <h3>2.3 在线/离线状态</h3>
+  <ul>
+    <li>在规划师卡片或顶栏加一个小角标：<b>AI 在线</b>（绿）/ <b>离线规则</b>（灰）。</li>
+    <li>首次请求失败不要弹大错误，只 toast 一次“已切换到离线规则，功能可继续用”。</li>
+    <li>恢复在线后下一次请求自动切回，不要求用户刷新。</li>
+  </ul>
+
+  <h3>2.4 引用 chip</h3>
+  <ul>
+    <li>在 chat 气泡下方渲染 <span class="code">citations</span>，最多 3 条；点击打开右侧词条/来源。</li>
+    <li>没有 citation 的断言不显示“知乎说”；宁可不显示。</li>
+    <li>来源等级 A/B/C 用小标签标出；C 级显示“待核验”。</li>
+  </ul>
+  <div class="callout blue"><b>验收场景：</b>①正常在线聊 10 轮；②拔网线继续聊；③接口 8 秒超时；④后端返回非法 patch；⑤刷新页面后对话与档案还在。</div>
+</div>
+
+<div class="card">
+  <h2>3. B2：专业名词高亮（A 已实现，你负责验收与打磨）</h2>
+  <p>A 已在 v5 原型里加了全局名词高亮：FOB / CIF / MOQ / HS / REACH / T/T / O/A / PI / CI / PL / 唛头 / SOHO 等自动变蓝色虚线；点击后右侧滑出词条解释（复用 <span class="code">WIKI_DB</span> 与右侧抽屉）。</p>
+  <h3>你要做的</h3>
+  <ul class="check">
+    <li>确认首页、规划师三步、个人信息表、供应商、获客、总管聊天里的词都能点。</li>
+    <li>确认点击词不会触发父级按钮/折叠面板（已用 capture + stopPropagation，回归一下）。</li>
+    <li>确认移动端点击后抽屉能打开（<span class="code">mobile-open</span>），能关闭回到总管。</li>
+    <li>确认词汇不会在按钮、输入框、表格操作列里误高亮。</li>
+    <li>如果新增词条，在 <span class="code">GLOSSARY_TERMS5</span> 与 <span class="code">WIKI_DB</span> 同步；不要只加一处。</li>
+    <li>把“可点击”提示做得更明显：hover 背景、cursor、必要时加一个很小的“?”。</li>
+  </ul>
+  <div class="callout">不要改 A 的自动高亮算法核心；如果发现 bug，记录“页面 + 词 + 复现步骤”发给 A，或提 PR 只改 CSS/交互。</div>
+</div>
+
+<div class="card">
+  <h2>4. B3：RAG 服务 <span class="code">/api/knowledge</span></h2>
+  <p>C 会把知乎站内/全网搜索的结果落成 <span class="code">data/knowledge.json</span>。你负责在服务端做检索，不负责抓数据。</p>
+  <h3>4.1 数据格式（与 C 对齐）</h3>
+  <pre>{
+  "id": "zh-001",
+  "query": "德国 宠物用品 REACH",
+  "title": "宠物用品出口德国需要哪些认证？",
+  "snippet": "……",
+  "url": "https://www.zhihu.com/question/…",
+  "source": "zhihu",
+  "date": "2026-11-20",
+  "grade": "B",
+  "market": "DE",
+  "category": "pet-leash",
+  "tags": ["合规", "REACH"]
+}</pre>
+
+  <h3>4.2 接口</h3>
+  <pre>POST /api/knowledge
+{ "query": "德国宠物牵引绳要做什么认证", "market": "DE", "category": "pet-leash", "top_k": 3 }
+
+200 {
+  "items": [
+    { "id": "zh-001", "title": "…", "snippet": "…", "url": "…",
+      "date": "2026-11-20", "grade": "B", "score": 0.82 }
+  ]
+}</pre>
+  <ul>
+    <li>BM25 或关键词打分即可，不要求向量库；先按 market/category 过滤，再打分。</li>
+    <li>没有命中返回 <span class="code">{"items":[]}</span>；不要编造、不要拿旧数据冒充实时。</li>
+    <li>响应 &lt;100ms；结果缓存（LRU）可选。</li>
+    <li>提供 20 条单测：命中、无命中、空 query、跨市场、特殊字符。</li>
+  </ul>
+
+  <h3>4.3 与 Agent 的接口</h3>
+  <p>A 的 <span class="code">/api/chat</span> 会在需要时调用你的 <span class="code">rag.search(query, k)</span> 或 HTTP 接口。你只需要保证：<b>返回结构稳定、引用可追溯、无结果不编</b>。</p>
+</div>
+
+<div class="card">
+  <h2>5. B4：总管 / 业务员 / 运营 prompt</h2>
+  <table>
+    <thead><tr><th>角色</th><th>职责</th><th>必须做</th><th>禁止</th></tr></thead>
+    <tbody>
+      <tr><td>总管</td><td>App 用法、订单进度、事实缺口、今日安排</td><td>先读 state 摘要；引用知识时带 citation；不知道就说不知道</td><td>不做规划决策；不承诺交期/认证</td></tr>
+      <tr><td>业务员</td><td>供应商询价、比价、样品、询盘回信</td><td>给出下一步动作；提醒税/外箱/交期/MOQ/质检</td><td>不替用户拍板价格；不编工厂报价</td></tr>
+      <tr><td>运营</td><td>内容、B2B 找客、发布护栏</td><td>给平台/脚本/检索式；提醒事实未锁定不外发</td><td>不写未核实的资质/库存/交期</td></tr>
+    </tbody>
+  </table>
+  <p>prompt 文件放 <span class="code">backend/agent/prompts/</span>；A 的 runtime 负责加载。统一要求：</p>
+  <ul>
+    <li>中文回答，短句，最多 3 个动作；不写长论文。</li>
+    <li>数字只能引用请求里的 facts；没有就写“需核验”。</li>
+    <li>不出现“保证、一定、最低价、包过、100%”。</li>
+    <li>引用格式统一：<span class="code">[知乎] 标题 · 日期 · 等级</span>。</li>
+  </ul>
+</div>
+
+<div class="card">
+  <h2>6. B5：知乎 OAuth（P1，做不成不阻塞）</h2>
+  <div class="callout warn"><b>官方口径：</b>OAuth 是“推荐”不是强制；如果产品有登录功能，必须提供有效测试账号，且不暴露真实用户数据。12/5 10:00 开幕式才有 API 使用讲解，所以不要赌它。</div>
+  <h3>6.1 交付分层</h3>
+  <ul>
+    <li><b>P1-a 体验账号（必做兜底）</b>：不接 OAuth 也能点“体验账号”进入演示；不需要密码；不展示真实用户数据。</li>
+    <li><b>P1-b OAuth（有凭据才做）</b>：<span class="code">GET /api/auth/zhihu/start</span> → 跳转授权 → <span class="code">GET /api/auth/zhihu/callback</span> → 换 token/取用户 → HttpOnly session；前端显示昵称与退出。</li>
+    <li><b>P1-c 没有凭据</b>：隐藏登录入口，计划书写“已预留 OAuth 接入点”；不要放一个点了报错的按钮。</li>
+  </ul>
+  <h3>6.2 安全要求</h3>
+  <ul>
+    <li>client secret 只放环境变量；不进 Git、不进前端。</li>
+    <li>state 参数防 CSRF；回调地址必须与 C 配置的 HTTPS URL 完全一致。</li>
+    <li>session 用 HttpOnly + Secure + SameSite=Lax；不要把 access token 放 localStorage。</li>
+    <li>提供测试账号；不把任何真实知乎用户数据写进日志/演示。</li>
+  </ul>
+  <p>C 负责：回调 URL、HTTPS、CloudBase/云主机环境变量；你负责：前端按钮、回调路由、session 逻辑。</p>
+</div>
+
+<div class="card">
+  <h2>7. B6：90 秒演示视频</h2>
+  <ol class="steps">
+    <li>0–10s：问题——零基础想做外贸，缺判断、缺顺序、怕被 AI 编数字。</li>
+    <li>10–35s：新手起步，规划师三步；点“我说完了”出初稿；最后合成完整外贸规划。</li>
+    <li>35–55s：供应商，业务员引导；点 MOQ/REACH 名词看解释；锁样。</li>
+    <li>55–75s：获客，运营引导；总管回答带知乎引用；今日关键。</li>
+    <li>75–90s：回到“AI 团队 + 共享事实层 + 数字由代码算”的一句话总结。</li>
+  </ol>
+  <p class="small muted">录屏 1440×900，字幕烧进视频；上传 B 站/YouTube 公开链接，发给 C 填提交表。不要出现真实客户、真实工厂报价、真实个人信息。</p>
+</div>
+
+<div class="card">
+  <h2>8. 文件 / 分支 / 协作</h2>
+  <table>
+    <thead><tr><th>目录/文件</th><th>你做什么</th><th>不要动</th></tr></thead>
+    <tbody>
+      <tr><td><span class="code">prototype/index_v5.html</span></td><td>API 适配、引用 chip、OAuth 按钮、名词高亮验收</td><td>不要重写 React；不要改规则数值</td></tr>
+      <tr><td><span class="code">backend/rag/</span></td><td>检索服务、测试、缓存</td><td>不要改 Agent runtime</td></tr>
+      <tr><td><span class="code">backend/agent/prompts/boss.md</span>、<span class="code">sales_growth.md</span></td><td>三个角色 prompt</td><td>不要改 planner prompt</td></tr>
+      <tr><td><span class="code">docs/demo/</span></td><td>录屏脚本、素材、视频链接</td><td>—</td></tr>
+    </tbody>
+  </table>
+  <p>分支：<span class="code">feat/B/frontend-adapter</span>、<span class="code">feat/B/rag</span>、<span class="code">feat/B/oauth</span>；每个 PR 至少 1 人 review；不设长期 dev。</p>
+  <h3>时间表</h3>
+  <table>
+    <thead><tr><th>时间</th><th>要做完</th></tr></thead>
+    <tbody>
+      <tr><td>12/3 今晚</td><td>读契约；列出所有接入点；adapter 骨架；RAG 接口定义</td></tr>
+      <tr><td>12/4 09:00–12:00</td><td>adapter 在线/离线；RAG 跑通；引用 chip</td></tr>
+      <tr><td>12/4 13:00–15:00</td><td>三个 prompt；与 A 联调规划师/总管</td></tr>
+      <tr><td>12/4 15:00–18:00</td><td>OAuth（有凭据）/ 名词高亮移动端回归 / 降级测试</td></tr>
+      <tr><td>12/4 19:00–21:00</td><td>录 90 秒视频；交链接给 C</td></tr>
+      <tr><td>12/4 23:59</td><td>冻结，不再改代码</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="card">
+  <h2>9. 最终验收清单</h2>
+  <ul class="check">
+    <li>断网、超时、无 key 三种情况都不白屏，自动回退离线规则。</li>
+    <li>在线 10 轮对话，profile/memory 不丢、不串；刷新后仍在。</li>
+    <li>规划师三步“我说完了”仍能出初稿和完整规划（前端本地算）。</li>
+    <li>总管回答带引用 chip；无引用时不写“知乎说”。</li>
+    <li>FOB/MOQ/REACH 等名词可点，右侧解释能开能关，移动端可用。</li>
+    <li>OAuth 有凭据则登录/登出可用；无凭据则入口隐藏且计划书说明。</li>
+    <li>90 秒视频链接可公开访问，无隐私数据。</li>
+    <li>你的 PR 通过 CI；没有把 secret 提交进仓库。</li>
+  </ul>
+</div>
+
+<div class="card">
+  <h2>10. 一句话</h2>
+  <p style="font-size:15px"><b>B 的活 = 让 Demo 看起来像真的、用起来不断线：前端接上真实 Agent，断网还能演；给 Agent 接上知乎证据；有余力再接 OAuth。</b></p>
+</div>
+
+<div class="foot">知乎黑客松 S3 · AI × 出海｜B 工作包 v1 · 2026-12-03｜如有冲突，以群里的接口契约为准</div>
+</div>
+</body>
+</html>

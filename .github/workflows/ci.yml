@@ -1,0 +1,70 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  detect:
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.check.outputs.backend }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: check
+        run: |
+          if [ -f backend/pyproject.toml ]; then
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "backend=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  backend:
+    needs: detect
+    if: needs.detect.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install
+        working-directory: backend
+        run: pip install -e ".[dev]"
+      - name: Lint
+        working-directory: backend
+        run: python -m ruff check app tests
+      - name: Test
+        working-directory: backend
+        run: python -m pytest -q
+      - name: Knowledge evidence
+        run: python scripts/check_evidence.py --min-items 0
+
+  contract:
+    needs: detect
+    if: needs.detect.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install
+        working-directory: backend
+        run: pip install -e ".[dev]"
+      - name: OpenAPI artifact must be in sync
+        run: |
+          python scripts/export_openapi.py
+          if [ -n "$(git status --porcelain -- docs/openapi.json)" ]; then
+            echo "::error::docs/openapi.json 与代码不一致：运行 python scripts/export_openapi.py 并提交。"
+            git --no-pager diff --stat -- docs/openapi.json
+            exit 1
+          fi
+          echo "contract artifacts in sync"

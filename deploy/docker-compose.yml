@@ -1,0 +1,21 @@
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:8080}
+      SESSION_SECRET: ${SESSION_SECRET:-change-me}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      AGENT_MODE: ${AGENT_MODE:-offline}
+      ZHIHU_OAUTH_APP_ID: ${ZHIHU_OAUTH_APP_ID:-}
+      ZHIHU_OAUTH_APP_KEY: ${ZHIHU_OAUTH_APP_KEY:-}
+      ZHIHU_OAUTH_REDIRECT_URI: ${ZHIHU_OAUTH_REDIRECT_URI:-}
+    volumes:
+      # Persist projects/sessions across container restarts.
+      - ../data:/app/data
+    restart: unless-stopped

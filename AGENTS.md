@@ -1,0 +1,93 @@
+# AGENTS.md · AI 协作契约（2026-12-04 当前版）
+
+> 本文件是所有 AI（Claude Code、Codex、Cursor、Kimi）在本仓库工作的总规则。
+> 与旧文档冲突时：产品口径看 `../00_项目总览.html` / `../02_产品架构.html`；工程口径看 `docs/08_开工与分工流程_20261204.html` 与 `docs/02_CONTRACTS.md`。
+> `docs/01_ARCHITECTURE.md`、`docs/03_WORKFLOW.md`、`docs/04_TASKS.md` 是 11/29 旧版，只保留「评审原则、数据来源、诚实边界」，技术栈与排期以本文件为准。
+
+## 1. 项目与栈
+
+- 项目：知乎黑客松 S3「AI × 出海」· 面向 B2B 外贸新手的角色化 AI 团队工作台。
+- 工作目录：`D:\知乎黑客松_出海\04_开发`。
+- **当前栈**：单文件 HTML 前端（`prototype/index_v5.html`）+ FastAPI 薄后端 + SQLite（项目/会话）+ JSON 知识库（BM25，不用向量库）。
+- **不是 React**：不要创建 `frontend/`、不要搭 Vite/TS/antd，不要按旧「七屏」重构。
+- 关键时间：12/4 23:59 内部冻结；12/5 10:00–12/7 10:00 提交窗口。
+
+## 2. 目录所有权（只改自己的）
+
+| 路径 | Owner | 说明 |
+|---|---|---|
+| `backend/app/api/`、`agent/`、`core/`、`main.py`、`db.py`、`config.py`、`models.py`、`tests/`、`scripts/`、`docs/02_CONTRACTS.md`、`.github/` | A | 契约、Agent、API、集成、提交 |
+| `prototype/index_v5.html`、`backend/rag/`、`backend/agent/prompts/boss.md`、`sales_growth.md`、`ops.md` | B | 前端适配、RAG、角色 prompt、视频 |
+| `data/`、`deploy/`、`eval/`、`docs/submission/`、`scripts/check_evidence.py` | C | 知识库、部署、持久化、评测、提交材料 |
+
+**一个文件同一时间只有一个写者，人和 AI 都算。** 需要改别人目录，先发请求，不直接动手。
+
+## 3. 硬规则
+
+1. 数字只能来自数据文件、前端已算好的 facts 或用户输入；模型不得生成价格、关税、认证费用、市场规模。
+2. 契约文件 `docs/02_CONTRACTS.md` 只有 A 能改；改一次要更新版本号并重生成 `docs/openapi.json`。
+3. 角色只能返回 `state_patch`，由编排层校验合并；禁止角色直接写 localStorage 或 SQLite。
+4. 状态只有一份 `ProjectState`：浏览器 localStorage 是兜底，SQLite `projects.state_json` 是主档；不要造第三份。
+5. 每个数字/引用要么能点回来源，要么标「示例」；回放必须标「回放」，不得冒充实时。
+6. 每个任务必须有可执行验收：`pytest` / `scripts/check.ps1` / 截图 / 接口 curl。
+7. 密钥只放 `.env` 或部署平台 Secret；不进前端、不进 Git、不进日志。
+
+## 4. 当前接口（详见 `docs/02_CONTRACTS.md`）
+
+- `GET /api/health`
+- `POST /api/chat` → `reply / state_patch / citations / finish_step / warnings`
+- `POST /api/knowledge` → BM25 top-k，无结果返回空数组
+- `/api/projects/*` 五端点：current / create / save / resume / delete
+- `/api/auth/zhihu/*` 五端点：start / callback / confirm / me / logout（无凭证时隐藏登录）
+
+## 5. 工作协议
+
+### 5.1 先计划，后写代码
+
+每次任务先输出 5 行，等人确认：
+
+```text
+1. 我理解的任务
+2. 我要改的文件
+3. 我不改的文件
+4. 我准备加的测试
+5. 我不确定/需要拍板的
+```
+
+### 5.2 测试先行
+
+- API：先写 `httpx`/`TestClient` 用例，再写路由。
+- 前端：先写加载/空/错误态，再接真实数据。
+- Agent：先写 trace 断言（工具序列 + 数字溯源），再调 prompt。
+- 数据：先让 `scripts/check_evidence.py` 通过，再进库。
+
+### 5.3 五个 stop 条件
+
+遇到以下任一，停下来问人，不许自己决定：
+
+1. 需要改契约字段或新增端点。
+2. 需要加新依赖/新服务（Redis、MySQL、向量库、Node 服务）。
+3. 需要改别人目录。
+4. 数据缺来源或数值对不上。
+5. 验收用例本身有歧义。
+
+### 5.4 禁止清单
+
+- 禁止创建 React/Vite/`frontend/` 或按旧七屏重构。
+- 禁止模型生成 `Market` / `Category` 的数值字段。
+- 禁止把示例数据写成真实数据；禁止编知乎 URL/日期/引用。
+- 禁止 UI 出现「预测/保证/稳赚/市场规模/增长率」。
+- 禁止把 App Key、LLM Key、access_token 写进前端或提交到仓库。
+- 禁止手改 `docs/openapi.json`（用脚本生成）。
+
+## 6. Git 与评审
+
+- `main` 始终可运行；短分支 `feat/<人>-<任务>`，活不过一天。
+- 自己目录自检通过可直接合并；跨目录或改契约必须开 PR + 1 人看。
+- 不 force push `main`；main 红了，最后合并的人 15 分钟内修或 revert。
+- 写和审尽量不同模型；今晚只对「契约、金额数字、提交链接」做交叉检查。
+- 一人多开 AI 时用 `git worktree`，每个窗口独立目录。
+
+## 7. 一句话
+
+先让状态可注入、数字可追溯、断网可演示；再谈完整。任何让主链变慢的“优化”，今晚不做。

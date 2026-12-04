@@ -1,0 +1,33 @@
+# 目录所有权（GitHub CODEOWNERS）
+# 临时状态：B/C 的 GitHub 用户名尚未提供，先全部指向 A，保证 PR 能自动请求评审。
+# 收到用户名后，把 /prototype/、/backend/rag/ 换成 B，把 /data/、/deploy/、/docs/submission/ 换成 C。
+
+# 架构 / 契约 / 仓库规则
+/backend/app/contracts/   @jaredpeng-bot
+/docs/                    @jaredpeng-bot
+/.github/                 @jaredpeng-bot
+/AGENTS.md                @jaredpeng-bot
+/CLAUDE.md                @jaredpeng-bot
+
+# A：后端核心 + API + 测试 + 脚本
+/backend/app/core/        @jaredpeng-bot
+/backend/app/agent/       @jaredpeng-bot
+/backend/app/api/         @jaredpeng-bot
+/backend/app/main.py      @jaredpeng-bot
+/backend/app/db.py        @jaredpeng-bot
+/backend/app/config.py    @jaredpeng-bot
+/backend/app/models.py    @jaredpeng-bot
+/backend/tests/           @jaredpeng-bot
+/backend/evals/           @jaredpeng-bot
+/scripts/                 @jaredpeng-bot
+
+# C：数据、部署、提交材料（拿到 C 的用户名后替换）
+/backend/app/data/        @jaredpeng-bot
+/data/                    @jaredpeng-bot
+/deploy/                  @jaredpeng-bot
+/docs/submission/         @jaredpeng-bot
+
+# B：前端单文件、RAG、角色 prompt（拿到 B 的用户名后替换）
+/prototype/               @jaredpeng-bot
+/backend/rag/             @jaredpeng-bot
+/backend/agent/prompts/   @jaredpeng-bot

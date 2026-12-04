@@ -1,0 +1,49 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+dist/
+build/
+
+# Node (legacy; current frontend is a single HTML file)
+node_modules/
+frontend/dist/
+frontend/.vite/
+*.tsbuildinfo
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+
+# Runtime data: SQLite DB and WAL/SHM files must never be committed
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+data/app.db
+
+# Runtime logs / traces
+logs/
+backend/traces/
+backend/app/data/_incoming/
+data/raw/
+*.log
+
+# Generated contract artifact (optional to commit; regenerate with scripts/export_openapi.py)
+# docs/openapi.json
+
+# Preview artifacts
+docs/_preview.pdf
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

@@ -1,0 +1,2 @@
+id,name,region,tariff_hs,tariff_rate,cert_req,cert_cost_min_cny,cert_cost_max_cny,logistics_min_days,logistics_max_days,language,payment_norm,platform_structure,import_restrictions,competition,source_url,source_date,source_grade
+DE,德国,eu,420100,0.027,CE,8000,20000,30,40,英语可用需德语本地化,T/T;L/C,b2b,,mid,https://example.com/replace-me,2026-11-29,C

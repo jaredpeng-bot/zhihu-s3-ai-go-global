@@ -1,0 +1,324 @@
+# 02 · 接口契约（2026-12-04 当前版）
+
+> 版本：2.0.0 · 取代 2026-11-29 的 12 接口版本（`/api/diagnose`、`/api/funnel`、`/api/agent/run` SSE 等已作废）。
+> 任何字段变更先改本文件，A 批准后版本号 +0.1，并运行 `python scripts/export_openapi.py`。
+> 前端只依赖本文件；B/C 不得自行加字段。
+
+---
+
+## 1. 通用约定
+
+- Base URL：同源，`/api/...`；本地 `http://localhost:8000`。
+- 编码：UTF-8；时间：ISO 8601 带时区（`2026-12-04T15:00:00+08:00`）。
+- 认证：匿名项目用 `project_id` Cookie；登录后用 `session_id` Cookie；均为 HttpOnly、SameSite=Lax，HTTPS 下加 Secure。
+- 错误格式：
+
+```json
+{ "detail": { "code": "VERSION_CONFLICT", "message": "base_version 与当前版本不一致" } }
+```
+
+- 字段命名统一：`url`（不是 source）、`marketId`、`categoryId`、`grade`、`updatedAt`。
+- `zhihu uid` 是 int64，超过 JS 安全整数：后端以字符串返回，前端不得转 Number。
+
+---
+
+## 2. ProjectState（唯一状态）
+
+```json
+{
+  "version": 3,
+  "profile": {
+    "budget": 50000,
+    "time": "part-time",
+    "risk": "conservative",
+    "language": "en",
+    "supplyChain": "none"
+  },
+  "facts": {
+    "marketId": "DE",
+    "categoryId": "pet-leash",
+    "unitCost": 42.7,
+    "suggestPrice": 89.0,
+    "floorPrice": 61.5
+  },
+  "pending": {
+    "categoryId": "pet-leash"
+  },
+  "decisions": [
+    { "at": "2026-12-04T15:00:00+08:00", "key": "market", "value": "DE", "reason": "认证可控、客单价高" }
+  ],
+  "marketId": "DE",
+  "categoryId": "pet-leash",
+  "step": 3,
+  "history": [
+    { "role": "planner", "summary": "预算 5 万、德国、宠物用品", "at": "2026-12-04T15:00:00+08:00" }
+  ],
+  "updatedAt": "2026-12-04T15:00:00+08:00"
+}
+```
+
+规则：
+
+- `profile` / `facts` / `pending` / `decisions` / `marketId` / `categoryId` / `step` 可写；`version` / `updatedAt` 服务端维护；`history` 只存最近 6–10 条摘要（不存全文）。
+- 模型推测的字段先写 `pending`；用户确认后才进 `facts`。
+- 没有来源的数字不得写进 `facts`；前端已算好的数字放 `facts`，模型只引用不改写。
+
+---
+
+## 3. 健康检查
+
+### GET `/api/health`
+
+```json
+{
+  "ok": true,
+  "version": "2026-12-04",
+  "llm": "offline",
+  "knowledge_items": 0,
+  "db": "ok",
+  "time": "2026-12-04T15:00:00+08:00"
+}
+```
+
+`llm`: `online | offline`；`db`: `ok | error`。部署后 C 用手机 4G 打开并截图。
+
+---
+
+## 4. 对话
+
+### POST `/api/chat`
+
+请求：
+
+```json
+{
+  "role": "planner",
+  "step": 1,
+  "message": "我预算 5 万，兼职，想做德国市场",
+  "state": { "profile": { "budget": 50000 }, "marketId": "DE" },
+  "facts": { "profileSummary": "5 万 / 兼职 / 风险保守" },
+  "history": [
+    { "role": "user", "summary": "想做外贸但不知道卖什么" }
+  ]
+}
+```
+
+- `role`：`planner | boss | sales | ops`。
+- `state` 是裁剪后的快照，不是整份 localStorage；前端最多带 10–12 条历史摘要。
+- 前端超时 6 秒；失败切模板，不白屏。
+
+响应：
+
+```json
+{
+  "reply": "先别选品。你的预算和时间只够走一条轻路径……",
+  "state_patch": {
+    "profile": { "budget": 50000, "risk": "conservative" },
+    "marketId": "DE",
+    "pending": { "categoryId": "pet-leash" }
+  },
+  "citations": [
+    {
+      "id": "zh-001",
+      "title": "德国宠物用品合规",
+      "snippet": "……",
+      "url": "https://www.zhihu.com/question/…",
+      "date": "2026-11-20",
+      "grade": "B",
+      "score": 0.82
+    }
+  ],
+  "finish_step": 1,
+  "warnings": ["供应商报价未核验"],
+  "mode": "online"
+}
+```
+
+`state_patch` 白名单：`profile`、`facts`、`pending`、`decisions`、`marketId`、`categoryId`、`step`。未知字段忽略，前端不得 `Object.assign` 一把梭。
+
+`mode`：`online | offline`；`offline` 时前端显示「离线规则」，`state_patch` 可为空。
+
+---
+
+## 5. 知识检索
+
+### POST `/api/knowledge`
+
+请求：
+
+```json
+{ "query": "德国宠物牵引绳要做什么认证", "marketId": "DE", "categoryId": "pet-leash", "top_k": 3 }
+```
+
+响应：
+
+```json
+{
+  "items": [
+    {
+      "id": "zh-001",
+      "title": "宠物用品出口德国需要哪些认证？",
+      "snippet": "……",
+      "url": "https://www.zhihu.com/question/…",
+      "date": "2026-11-20",
+      "grade": "B",
+      "score": 0.82
+    }
+  ]
+}
+```
+
+- 先按 `marketId/categoryId` 过滤，再字符 bigram BM25；无命中返回 `{"items":[]}`。
+- 不返回空标题/空 URL；不编造、不拿旧数据冒充实时。
+- 目标响应 <100ms（内存索引）。
+
+---
+
+## 6. 项目持久化
+
+### GET `/api/projects/current`
+
+按 `project_id` Cookie 取当前项目。无 Cookie / 不存在：`404 {"detail":{"code":"NO_PROJECT","message":"..."}}`。
+
+```json
+{
+  "id": "b3f1…",
+  "code": "7KQ9MX",
+  "ownerType": "anon",
+  "state": { "…ProjectState…" },
+  "version": 3,
+  "updatedAt": "2026-12-04T15:00:00+08:00"
+}
+```
+
+### POST `/api/projects`
+
+请求：`{ "state": { …ProjectState… } }`（可空）。
+新建项目，生成 uuid + 6 位 code，设置 `project_id` Cookie。已有 current 时直接返回，不重复建。
+
+### PUT `/api/projects/{id}`
+
+请求：`{ "state": { … }, "base_version": 3 }`。
+成功：`{ "id": "…", "version": 4, "updatedAt": "…" }`。
+冲突：`409 {"detail":{"code":"VERSION_CONFLICT","message":"…","latest":{…项目…}}}`；前端载入 latest，不覆盖。
+
+### POST `/api/projects/resume`
+
+请求：`{ "code": "7KQ9MX" }`。
+按 code 找项目，换绑 `project_id` Cookie，返回项目。无效 code：`404 {"detail":{"code":"CODE_NOT_FOUND"}}`；限流 10 次/分/IP，超出 429。
+
+### DELETE `/api/projects/{id}`
+
+只允许删除当前 `project_id` 对应项目；成功 `{ "ok": true }`，并清 Cookie。
+
+### 项目码
+
+- 6 位，Crockford Base32，去掉 `0/O/1/I`；唯一索引；生成冲突重试 3 次。
+- 是 Bearer 凭证：不放 URL query、不写日志、不进截图；输入框提交。
+
+---
+
+## 7. OAuth（P1，可选）
+
+### GET `/api/auth/zhihu/start`
+
+未配置 `ZHIHU_OAUTH_APP_ID/APP_KEY/REDIRECT_URI`：`503 {"detail":{"code":"OAUTH_DISABLED"}}`，前端隐藏入口。
+已配置：生成一次性 tx，写 `oauth_tx` Cookie（HttpOnly、SameSite=Lax、10 分钟），302 到：
+
+```text
+https://openapi.zhihu.com/authorize?redirect_uri={urlencode(REDIRECT_URI)}&app_id={APP_ID}&response_type=code
+```
+
+### GET `/api/auth/zhihu/callback?authorization_code=…`
+
+同时兼容 `code`。校验 `oauth_tx` Cookie + `oauth_state` 未使用；后端用 `app_key` 向
+`POST https://openapi.zhihu.com/access_token` 换 token（表单：`app_id/app_key/grant_type=authorization_code/redirect_uri/code`），
+再 `GET https://openapi.zhihu.com/user`（`Authorization: Bearer <token>`）。
+
+成功：upsert `users`、建 pending session、写 `oauth_state.pending_*`，302 `/?oauth=confirm`。
+失败：`502 {"detail":{"code":"OAUTH_EXCHANGE_FAILED"}}`；不泄露 provider 原始错误。
+
+### POST `/api/auth/zhihu/confirm`
+
+请求：`{ "action": "link_current | load_existing | cancel" }`。
+
+- `link_current`：把当前匿名项目 `owner_type=user, owner_id=user.id`；无项目则新建。
+- `load_existing`：载入该用户最近项目；没有则 404。
+- `cancel`：删除 pending session，清 `oauth_tx`。
+- 成功建 `session_id` Cookie；返回 `{ "user": {…}, "project": {…} }`。
+
+### GET `/api/auth/me`
+
+```json
+{
+  "oauth_enabled": true,
+  "user": { "id": 1, "zhihuUid": "969570047710216200", "name": "昵称", "avatar": "https://…" },
+  "project": { "id": "…", "code": "7KQ9MX", "version": 4 },
+  "pending": null
+}
+```
+
+未登录时 `user=null`；`oauth_enabled=false` 时前端隐藏登录入口。
+
+### POST `/api/auth/logout`
+
+删除 session、清 `session_id` Cookie；项目仍归用户。返回 `{ "ok": true }`。
+
+### 协议缺口（必须知道）
+
+- 知乎回调实测不返 `state`：无法做标准 CSRF 校验；用一次性 `oauth_tx` Cookie + 二次确认绑定缓解，不宣称标准 state 校验通过。
+- token 1 小时、无 refresh：过期清 session、提示重新登录；不静默切 Access Secret。
+- `app_key` 只在后端；`access_token` 只在服务端 `sessions` 表；前端只拿 `session_id`。
+
+---
+
+## 8. 数据文件
+
+### `data/knowledge.json`
+
+```json
+[
+  {
+    "id": "zh-001",
+    "query": "德国 宠物用品 REACH",
+    "title": "宠物用品出口德国需要哪些认证？",
+    "snippet": "……",
+    "url": "https://www.zhihu.com/question/…",
+    "source": "zhihu",
+    "date": "2026-11-20",
+    "grade": "B",
+    "marketId": "DE",
+    "categoryId": "pet-leash",
+    "tags": ["合规", "REACH"],
+    "fetchedAt": "2026-12-04T10:00:00+08:00"
+  }
+]
+```
+
+必填：`id/query/title/snippet/url/source/date/grade/marketId/categoryId/tags/fetchedAt`。
+`grade`：A=官方/一手，B=高赞社区/可核验，C=示例/待核验。C 不得写成 A。
+
+### `data/schema.sql`
+
+唯一 SQLite schema；`scripts/init_db.py` 执行；`app.db` 不进 git。
+
+---
+
+## 9. 超时与降级
+
+| 环节 | 超时 | 失败行为 |
+|---|---|---|
+| 前端 `/api/chat` | 6s | 切模板，标「离线规则」 |
+| 后端 LLM | 45s | 返回 `mode=offline` + 模板 |
+| `/api/knowledge` | 100ms 目标 | 返回空数组 |
+| 项目保存 | 5s | 写本地，chip「仅本地」，后台重试 |
+| OAuth 换 token | 10s | 502，前端提示，匿名继续 |
+
+---
+
+## 10. 变更记录
+
+| 版本 | 日期 | 变更 |
+|---|---|---|
+| 2.0.0 | 2026-12-04 | 重写：`/api/chat`、`/api/knowledge`、`/api/projects/*`、`/api/auth/zhihu/*`；ProjectState、项目码、OAuth 协议缺口 |
+| 1.0.0 | 2026-11-29 | 旧版：17 实体、12 接口、SSE；已作废 |

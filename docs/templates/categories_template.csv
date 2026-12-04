@@ -1,0 +1,2 @@
+id,name,parent,hs_prefix,fob_min_usd,fob_max_usd,moq_min,moq_max,purchase_min_cny,purchase_max_cny,freight_est_cny,logistics,certs,cert_cost_min_cny,cert_cost_max_cny,cert_lead_min_weeks,cert_lead_max_weeks,need_factory_audit,seasonal,tariff_note,competition,return_risk,entry_score,pitfall,source_url,source_date,source_grade,demo
+cat-pet-leash,宠物牵引绳,宠物用品,420100,4.5,8.0,100,500,18,26,3.0,general,,0,0,0,0,false,false,德国进口关税按 HS 420100 查,mid,low,2,低价竞争需靠设计或套装差异化,https://example.com/replace-me,2026-11-29,C,true

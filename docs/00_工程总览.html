@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI × 出海 · 工程总览</title>
+<style>
+  :root{
+    --ink:#17202c; --muted:#5d6878; --line:#e2e6ed; --bg:#f5f7fa; --card:#fff;
+    --teal:#0f766e; --teal-bg:#e6f4f1; --blue:#1d4ed8; --blue-bg:#e8efff;
+    --amber:#a16207; --amber-bg:#fdf3dd; --purple:#6d28d9; --purple-bg:#f1eafe;
+    --red:#b91c1c; --red-bg:#fdeaea; --green:#15803d; --green-bg:#e8f5ec;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif;
+    line-height:1.68;font-size:15px}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 22px}
+  a{color:var(--blue);text-decoration:none}
+  a:hover{text-decoration:underline}
+
+  header{background:linear-gradient(135deg,#0b2b2a 0%,#123b52 55%,#1e293b 100%);color:#fff;padding:54px 0 40px}
+  .kicker{letter-spacing:.14em;text-transform:uppercase;font-size:12px;color:#9fd8cf;margin:0 0 12px}
+  h1{margin:0 0 12px;font-size:38px;line-height:1.2;letter-spacing:-.01em}
+  .sub{max-width:820px;color:#d7e3e8;font-size:16px;margin:0 0 22px}
+  .meta{display:flex;flex-wrap:wrap;gap:10px}
+  .chip{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);
+    border-radius:999px;padding:5px 12px;font-size:13px;color:#eef6f5}
+  .chip b{color:#fff}
+
+  nav{position:sticky;top:0;z-index:10;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);
+    border-bottom:1px solid var(--line)}
+  nav .wrap{display:flex;gap:18px;overflow:auto;padding-top:12px;padding-bottom:12px}
+  nav a{color:var(--muted);font-size:13px;white-space:nowrap}
+  nav a:hover{color:var(--ink);text-decoration:none}
+
+  main{padding:34px 0 60px}
+  section{margin:0 0 34px}
+  h2{font-size:22px;margin:0 0 6px;letter-spacing:-.01em}
+  h2 .no{color:var(--teal);font-weight:800;margin-right:8px}
+  .lead{color:var(--muted);margin:0 0 16px}
+  h3{font-size:16px;margin:22px 0 10px}
+
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 18px 16px}
+  .card .t{font-size:13px;color:var(--muted);margin-bottom:6px}
+  .card .v{font-size:16px;font-weight:650;line-height:1.5}
+  .card .d{font-size:13px;color:var(--muted);margin-top:8px}
+
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+  .panel + .panel{margin-top:14px}
+  .callout{border-left:4px solid var(--teal);background:var(--teal-bg);padding:12px 16px;border-radius:0 10px 10px 0;font-size:14px}
+  .callout.warn{border-left-color:var(--amber);background:var(--amber-bg)}
+  .callout.red{border-left-color:var(--red);background:var(--red-bg)}
+
+  .diagram{padding:8px 4px}
+  .drow{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+  .node{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 14px;
+    text-align:center;min-width:130px;box-shadow:0 1px 0 rgba(16,24,40,.03)}
+  .node b{display:block;font-size:14px}
+  .node span{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+  .node.core{border-color:#99d6cb;background:var(--teal-bg)}
+  .node.agent{border-color:#c7b6f5;background:var(--purple-bg)}
+  .node.data{border-color:#f0d59a;background:var(--amber-bg)}
+  .node.ui{border-color:#b9caf7;background:var(--blue-bg)}
+  .arrow{text-align:center;color:#9aa6b6;font-size:18px;line-height:1.2;padding:6px 0}
+  .split{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .split .col{display:flex;flex-direction:column;align-items:center}
+
+  .flow{display:flex;align-items:stretch;gap:8px;flex-wrap:wrap}
+  .step{flex:1 1 150px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 13px}
+  .step b{display:block;font-size:13px;margin-bottom:3px}
+  .step span{font-size:12px;color:var(--muted);display:block}
+  .step .who{display:inline-block;margin-top:7px;font-size:11px;padding:2px 8px;border-radius:999px}
+  .who.a{background:var(--teal-bg);color:var(--teal)}
+  .who.b{background:var(--blue-bg);color:var(--blue)}
+  .who.c{background:var(--amber-bg);color:var(--amber)}
+  .who.x{background:var(--purple-bg);color:var(--purple)}
+  .sep{align-self:center;color:#b0bac8;font-size:18px;padding:0 1px}
+
+  table{width:100%;border-collapse:collapse;font-size:13.5px;background:#fff}
+  .tablewrap{overflow:auto;border:1px solid var(--line);border-radius:12px}
+  th,td{padding:9px 11px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  th{background:#f8fafc;color:#3f4a5a;font-weight:650;white-space:nowrap}
+  tr:last-child td{border-bottom:0}
+  td.c,th.c{text-align:center}
+  .tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;font-weight:600}
+  .tag.p0{background:var(--red-bg);color:var(--red)}
+  .tag.p1{background:var(--amber-bg);color:var(--amber)}
+  .tag.ok{background:var(--green-bg);color:var(--green)}
+  .tag.gray{background:#eef1f5;color:#5d6878}
+  .roles{table-layout:fixed}
+  .roles th:nth-child(1){width:19%}
+  .roles th:nth-child(2){width:27%}
+  .roles th:nth-child(3){width:18%}
+  .roles th:nth-child(4){width:14%}
+  .roles th:nth-child(5){width:22%}
+  .roles td{font-size:12.5px}
+
+  .list{margin:8px 0 0;padding-left:20px}
+  .list li{margin:5px 0}
+  .check{list-style:none;padding-left:0;margin:8px 0 0}
+  .check li{padding-left:26px;position:relative;margin:6px 0}
+  .check li:before{content:"□";position:absolute;left:2px;color:#94a3b8}
+
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .three{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .small{font-size:13px;color:var(--muted)}
+  .pill{display:inline-block;background:#eef1f5;border-radius:999px;padding:2px 9px;font-size:12px;color:#475569;margin:2px 4px 2px 0}
+  footer{border-top:1px solid var(--line);padding:26px 0 40px;color:var(--muted);font-size:13px}
+
+  @media (max-width:700px){
+    h1{font-size:30px}
+    .cards,.three,.two,.split{grid-template-columns:1fr}
+    .flow .sep{display:none}
+    .step{flex:1 1 100%}
+  }
+  @media print{
+    @page{size:A4;margin:12mm}
+    nav{display:none}
+    header{background:#fff !important;color:#111 !important;border-bottom:2px solid #111;padding:18px 0 14px}
+    header h1{color:#111 !important}
+    .kicker{color:#444 !important}
+    .sub{color:#333 !important}
+    .chip{background:#f1f5f9 !important;color:#111 !important;border-color:#bbb !important}
+    .chip b{color:#000 !important}
+    body{background:#fff;font-size:11.5px}
+    section{break-inside:auto}
+    h2{break-after:avoid}
+    .panel,.card,.tablewrap,.step,.callout{break-inside:avoid;box-shadow:none}
+    .flow{gap:5px}
+    .flow .sep{display:none}
+    .step{padding:9px 10px}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <p class="kicker">知乎黑客松 S3 · AI × 出海 · 工程文档</p>
+    <h1>七段全链路助手 · 工程总览</h1>
+    <p class="sub">从「我想做」到「第一笔钱到账」。规则做判断，模型做叙述；七段是一条状态机，不是一个聊天框。</p>
+    <div class="meta">
+      <span class="chip">版本 <b>v1.0</b></span>
+      <span class="chip">2026-11-29</span>
+      <span class="chip">3 人 + 多模型 AI</span>
+      <span class="chip">6 天开发窗口</span>
+      <span class="chip">提交 <b>12/5 10:00 – 12/7 10:00</b></span>
+      <span class="chip">决赛 12/19 深圳</span>
+      <span class="chip">状态：<b>文档完成，代码未开始</b></span>
+    </div>
+  </div>
+</header>
+
+<nav>
+  <div class="wrap">
+    <a href="#s1">一页结论</a>
+    <a href="#s2">架构</a>
+    <a href="#s3">工作流</a>
+    <a href="#s4">分工</a>
+    <a href="#s5">6 天排期</a>
+    <a href="#s6">第一次提交</a>
+    <a href="#s7">七条军规</a>
+    <a href="#s8">文档索引</a>
+  </div>
+</nav>
+
+<main class="wrap">
+
+<section id="s1">
+  <h2><span class="no">01</span>一页结论</h2>
+  <p class="lead">如果有人只看一屏，就看这三张卡。</p>
+  <div class="cards">
+    <div class="card">
+      <div class="t">做什么</div>
+      <div class="v">面向 B2B 外贸新手的七段全链路助手</div>
+      <div class="d">诊断 → 市场 → 选品 → 客户开发 → 询盘报价 → 订单单据 → 收款风控。两段做深，五段能点。</div>
+    </div>
+    <div class="card">
+      <div class="t">怎么做</div>
+      <div class="v">FastAPI + React；规则纯函数，Agent 只选工具</div>
+      <div class="d">Pydantic 生成 OpenAPI，前端自动生成类型；JSON 知识库带来源；断网可跑。</div>
+    </div>
+    <div class="card">
+      <div class="t">怎么交</div>
+      <div class="v">可运行 Demo + 产品说明</div>
+      <div class="d">12/5 18:00 前交第一版；12/6 只修阻断；12/7 10:00 截止。90 秒视频 + 来源附录。</div>
+    </div>
+  </div>
+  <div class="callout" style="margin-top:14px">
+    <b>完整度的正确理解：</b>产品故事完整、七屏全在、架构覆盖 17 个实体；不是每段都做深。提交版保「两段透 + 五段能点」，决赛版（12/18）再补交互与数据量。
+  </div>
+  <div class="callout" style="margin-top:10px">
+    <b>先看可点原型：</b><a href="../prototype/index.html">prototype/index.html</a> —— 七屏 + 规则 + Agent 回放，双击打开，离线可用；它是 UI/交互/文案规格，不是最终 React 实现。
+  </div>
+</section>
+
+<section id="s2">
+  <h2><span class="no">02</span>架构：四层，一条事实源</h2>
+  <p class="lead">UI 和 Agent 调同一组 core 函数；Agent 不可能做出 UI 无法审计的事。</p>
+
+  <div class="panel">
+    <div class="diagram">
+      <div class="drow"><div class="node"><b>用户</b><span>填约束 / 看结论 / 复制模板</span></div></div>
+      <div class="arrow">↓</div>
+      <div class="drow">
+        <div class="node ui"><b>七屏 UI</b><span>React + antd</span></div>
+        <div class="node agent"><b>Agent 抽屉</b><span>SSE trace</span></div>
+      </div>
+      <div class="arrow">↓</div>
+      <div class="drow">
+        <div class="node"><b>FastAPI 路由</b><span>校验 / 加载 / 返回</span></div>
+        <div class="node agent"><b>Agent Loop</b><span>plan → tool → observe</span></div>
+      </div>
+      <div class="arrow">↓</div>
+      <div class="drow">
+        <div class="node core"><b>core 纯函数</b><span>规则 / 测算 / 单据检查</span></div>
+        <div class="node agent"><b>工具层</b><span>8 个薄包装</span></div>
+        <div class="node"><b>护栏</b><span>schema / 数字溯源 / 禁语</span></div>
+      </div>
+      <div class="arrow">↓</div>
+      <div class="drow"><div class="node data"><b>JSON 知识库 + 内容模板</b><span>每条带 source{url,date,grade}</span></div></div>
+    </div>
+  </div>
+
+  <h3>五个关键决策</h3>
+  <div class="tablewrap">
+    <table>
+      <tr><th>决策</th><th>选择</th><th>为什么</th></tr>
+      <tr><td>后端</td><td>Python 3.11 + FastAPI + Pydantic v2</td><td>Agent 岗主语言；复用你已有的 FastAPI/pytest；Pydantic 契约强</td></tr>
+      <tr><td>前端</td><td>React 18 + Vite + TS + antd</td><td>七屏最快出一致风格；表格/表单/步骤条现成</td></tr>
+      <tr><td>契约</td><td>Pydantic → OpenAPI → 自动生成 TS 类型</td><td>三人并行不漂移；B 可用 mock 先做</td></tr>
+      <tr><td>状态</td><td>后端无状态；前端 ProjectState + localStorage</td><td>不需要协调数据库；演示可一键重置</td></tr>
+      <tr><td>Agent</td><td>自写工具调用 loop，不用 LangChain</td><td>每一步可解释、可测试、可讲；避免框架黑箱</td></tr>
+    </table>
+  </div>
+
+  <div class="two" style="margin-top:14px">
+    <div class="panel">
+      <h3 style="margin-top:0">core 只做纯函数</h3>
+      <ul class="list">
+        <li><code>diagnose</code> 路径卡 P01–P05</li>
+        <li><code>compare_markets</code> M01–M09</li>
+        <li><code>run_funnel</code> R01–R11</li>
+        <li><code>compute_cost</code> 毛利 / 保本 / 汇率−2%</li>
+        <li><code>grade_inquiry</code> Q01–Q08</li>
+        <li><code>draft_quote / check_documents / screen_risk</code></li>
+      </ul>
+      <p class="small">不读文件、不发网络、不调模型、不读时钟。同一输入永远同一输出。</p>
+    </div>
+    <div class="panel">
+      <h3 style="margin-top:0">Agent 四条护栏</h3>
+      <ul class="list">
+        <li><b>G1 参数校验</b>：工具参数过 Pydantic，不合格不执行</li>
+        <li><b>G2 数字溯源</b>：正文每个数字必须来自工具结果/用户输入</li>
+        <li><b>G3 禁语</b>：预测 / 保证 / 稳赚 / 市场规模 / 增长率</li>
+        <li><b>G4 缺数据拒答</b>：只能输出「待核实」+ 缺什么</li>
+      </ul>
+      <p class="small">在线实时跑；断网读录制的 trace 回放，界面固定标「回放」。</p>
+    </div>
+  </div>
+</section>
+
+<section id="s3">
+  <h2><span class="no">03</span>工作流：评估 → 编码 → 评审</h2>
+  <p class="lead">三条主线同时跑，只在每日 18:00 的 <code>main</code> 汇合。任何人不得直接改别人目录。</p>
+
+  <h3>主流程</h3>
+  <div class="panel">
+    <div class="flow">
+      <div class="step"><b>1 产品权威</b><span>00/02 冻结</span><span class="who x">架构</span></div>
+      <div class="sep">→</div>
+      <div class="step"><b>2 G0 契约冻结</b><span>17 实体 / 12 接口</span><span class="who x">架构</span></div>
+      <div class="sep">→</div>
+      <div class="step"><b>3 三条并行</b><span>core+agent / 前端 / 数据</span><span class="who a">A</span><span class="who b">B</span><span class="who c">C</span></div>
+      <div class="sep">→</div>
+      <div class="step"><b>4 每日集成</b><span>18:00 main + 冒烟</span><span class="who a">A</span></div>
+      <div class="sep">→</div>
+      <div class="step"><b>5 门禁 G1–G4</b><span>自检 + 跨模型评审</span><span class="who x">全员</span></div>
+      <div class="sep">→</div>
+      <div class="step"><b>6 冻结提交</b><span>12/4 18:00</span><span class="who a">A</span></div>
+    </div>
+  </div>
+
+  <h3>每个任务的循环</h3>
+  <div class="panel">
+    <div class="flow">
+      <div class="step"><b>1 任务卡</b><span>输入 / 输出 / 验收</span></div>
+      <div class="sep">→</div>
+      <div class="step"><b>2 AI 计划</b><span>5 行，不写代码</span></div>
+      <div class="sep">→</div>
+      <div class="step"><b>3 人确认</b><span>范围 / 契约 / 依赖</span></div>
+      <div class="sep">→</div>
+      <div class="step"><b>4 测试先行</b><span>正例 + 反例 + 边界</span></div>
+      <div class="sep">→</div>
+      <div class="step"><b>5 自检</b><span>pytest / tsc / 截图</span></div>
+      <div class="sep">→</div>
+      <div class="step"><b>6 跨模型评审</b><span>0 blocker / 0 major</span></div>
+      <div class="sep">→</div>
+      <div class="step"><b>7 合并</b><span>squash 到 main</span></div>
+    </div>
+    <div class="callout warn" style="margin-top:14px">
+      评审最多 3 轮：第 1 轮看结论与契约，第 2 轮看边界与错误态，第 3 轮只看阻断项。3 轮不过 → 人拍板：拆任务 / 换实现 / 降级。
+    </div>
+  </div>
+
+  <h3>六个门禁</h3>
+  <div class="tablewrap">
+    <table>
+      <tr><th>门禁</th><th>时间</th><th>检查</th><th>不过怎么办</th></tr>
+      <tr><td><span class="tag p0">G0</span> 契约冻结</td><td>11/30 12:00</td><td>17 实体、12 接口、OpenAPI 与 TS 类型可生成</td><td>当天补；B 用 mock 先做</td></tr>
+      <tr><td><span class="tag p1">G1</span> 任务就绪</td><td>每日 09:30</td><td>任务卡齐全、验收可执行</td><td>不进 IN_PROGRESS</td></tr>
+      <tr><td><span class="tag p1">G2</span> 自检</td><td>每个任务</td><td>pytest / tsc / 截图</td><td>回 IN_PROGRESS</td></tr>
+      <tr><td><span class="tag p1">G3</span> 评审</td><td>每个任务</td><td>0 blocker / 0 major</td><td>返工 ≤3 轮</td></tr>
+      <tr><td><span class="tag p0">G4</span> 集成</td><td>每日 18:00</td><td>冒烟清单全绿</td><td>回滚，第二天修</td></tr>
+      <tr><td><span class="tag p0">G5</span> 冻结</td><td>12/4 18:00</td><td>黄金路径 + 断网 + 提交包</td><td>只修阻断，不加功能</td></tr>
+    </table>
+  </div>
+</section>
+
+<section id="s4">
+  <h2><span class="no">04</span>分工：谁改哪个目录</h2>
+  <p class="lead">单写者规则：一个文件同一时间只有一个写者，人和 AI 都算。</p>
+  <div class="tablewrap">
+    <table class="roles">
+      <tr><th>角色（人）</th><th>主责目录</th><th>主模型</th><th>评审模型</th><th>核心交付</th></tr>
+      <tr>
+        <td><span class="tag p0">A</span> 你 · 核心</td>
+        <td><code>backend/app/core</code><br><code>backend/app/agent</code><br><code>backend/tests</code> <code>evals</code></td>
+        <td>Claude Code/DeepSeek</td><td>GPT/Codex</td>
+        <td>规则 / 测算 / 5 工具 / loop / trace / 护栏 / eval</td>
+      </tr>
+      <tr>
+        <td><span class="tag p1">B</span> 队友 · 前端</td>
+        <td><code>frontend/src/pages</code><br><code>components</code> <code>store</code></td>
+        <td>Claude Code/DeepSeek 或 Codex</td><td>与实现不同家</td>
+        <td>S1–S7 / Agent 抽屉 / 空错态 / 来源角标</td>
+      </tr>
+      <tr>
+        <td><span class="tag p1">C</span> 队友 · 数据</td>
+        <td><code>backend/app/data</code><br><code>content</code> <code>03_答辩材料</code></td>
+        <td>Kimi</td><td>A + Claude 抽查</td>
+        <td>24 品类 / 5 国 / 模板 / 演示片 / 提交材料</td>
+      </tr>
+      <tr>
+        <td><span class="tag gray">架构</span> 我</td>
+        <td><code>backend/app/contracts</code><br><code>docs/</code></td>
+        <td>最强推理模型</td><td>GPT 红队</td>
+        <td>契约 / 目录 / 流程 / 评审 / 变更控制</td>
+      </tr>
+    </table>
+  </div>
+  <div class="callout" style="margin-top:14px">
+    <b>写审分离：</b>你写的 → Codex 审；B 写的 → 与 B 不同家的模型审；C 的数据 → 你逐条抽查 20% 的来源。评审只看 diff + 验收，不看作者推理。
+  </div>
+  <div class="callout" style="margin-top:10px">
+    <b>GitHub 私有仓库：</b>CODEOWNERS 管目录、CI 跑 pytest / tsc / 契约同步、AGENTS.md 统一 AI 规则、docs/templates 给 C 的表格。初始化见 <code>07_REPO_SETUP.md</code>。
+  </div>
+</section>
+
+<section id="s5">
+  <h2><span class="no">05</span>6 天排期</h2>
+  <p class="lead">今天 11/29（周日）；12/4（周五）18:00 冻结；12/5 10:00 提交开放。</p>
+  <div class="tablewrap">
+    <table>
+      <tr><th>日期</th><th>A（你）</th><th>B</th><th>C</th><th>当日验收</th></tr>
+      <tr><td><b>11/29 日</b></td><td>契约 + 底座；R01–R05 开写</td><td>脚手架；mock</td><td>校验脚本；12 条品类</td><td>契约可生成；七步壳可点；12→3 跑通</td></tr>
+      <tr><td><b>11/30 一</b></td><td>R06–R11；测算；工具注册</td><td>S1–S3 + 壳</td><td>24 品类；5 国；术语</td><td>S1–S3 可点；漏斗有结果</td></tr>
+      <tr><td><b>12/1 二</b></td><td>市场/路径；loop；G1/G2 护栏</td><td>S3/S4</td><td>开发信/单据/骗术；访谈</td><td>Agent 跑通诊断→市场→选品→测算</td></tr>
+      <tr><td><b>12/2 三</b></td><td>询盘/报价/单据/风控；trace/SSE</td><td>S5/S6</td><td>20 条询盘；演示脚本</td><td>七屏全通；分级 + 报价可走</td></tr>
+      <tr><td><b>12/3 四</b></td><td>禁语；8 工具；回放；eval</td><td>S7 + 状态</td><td>产品说明初稿；视频素材</td><td>Eval 基线；S7 可检查</td></tr>
+      <tr><td><b>12/4 五</b></td><td>Eval 报告；断网；18:00 冻结</td><td>UI 走查</td><td>成片；提交包</td><td><b>断网跑完；提交包齐</b></td></tr>
+      <tr><td><b>12/5 六</b></td><td>18:00 前提交第一版</td><td>待命修阻断</td><td>材料校对</td><td>已提交</td></tr>
+      <tr><td><b>12/7 一</b></td><td>10:00 前确认</td><td>—</td><td>—</td><td>确认提交成功</td></tr>
+    </table>
+  </div>
+  <div class="callout red" style="margin-top:14px">
+    <b>降级顺序（12/2 晚判断）：</b>S5 交互 → 静态；S7 生成 → 模板 + 检查；Agent 8 → 5 工具；24→16 品类、5→3 国；Eval 40→20；公网 → 本机 + 视频。<b>永远不砍 S1–S4、S6、trace、四条护栏、断网演练。</b>
+  </div>
+</section>
+
+<section id="s6">
+  <h2><span class="no">06</span>第一次提交交什么</h2>
+  <p class="lead">官方要求：可运行 Demo + 产品说明（Notes/Doc）。提交窗口 12/5 10:00 – 12/7 10:00。</p>
+  <div class="two">
+    <div class="panel">
+      <h3 style="margin-top:0">提交包（前两项硬要求）</h3>
+      <ul class="check">
+        <li><b>可运行 Demo</b>：公网 URL 或本机一键包；核心路径无需 API Key</li>
+        <li><b>产品说明</b>：10–15 页，含七段、架构、Agent、边界、来源</li>
+        <li><b>90 秒视频</b>：1080p，字幕，断网拍摄</li>
+        <li><b>代码仓库 / zip</b>：README 能从零跑，无密钥</li>
+        <li><b>数据来源附录</b>：每个数值 URL + 日期 + A/B/C</li>
+        <li><b>团队信息 + 一页纸 Pitch</b></li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h3 style="margin-top:0">提交版完整度目标</h3>
+      <ul class="list">
+        <li>七屏全在；S3/S4/S6 可交互</li>
+        <li>Agent 5 个工具（目标 8）+ trace + 4 护栏</li>
+        <li>16–24 品类 / 3–5 国</li>
+        <li>20–40 条 Eval，含 10 条对抗</li>
+        <li>PI/CI/PL 模板 + D01–D09 检查</li>
+        <li>断网可跑；Agent 回放有标注</li>
+      </ul>
+      <p class="small">“完整”指故事完整、七屏全在；不是每段都做深。</p>
+    </div>
+  </div>
+  <div class="callout warn" style="margin-top:14px">
+    <b>诚实边界：</b>不预测市场规模/增速；不卖客户名单；单据/报关/授信只做草稿、清单、风险信号；新手访谈未补就写「未补」；回放必须标「回放」；不报没有测试集的准确率。
+  </div>
+</section>
+
+<section id="s7">
+  <h2><span class="no">07</span>七条军规</h2>
+  <div class="panel">
+    <ol class="list">
+      <li><b>产品口径以 00/02 为准。</b>工程文档冲突时，先改 02，再改代码。</li>
+      <li><b>数值只能来自数据文件或用户输入。</b>模型不得生成市场、价格、关税、认证费用。</li>
+      <li><b>契约只由架构改。</b>改一次记一次，OpenAPI 版本 +0.1。</li>
+      <li><b>一个文件同一时间只有一个写者。</b>人和 AI 都算；跨目录先提请求。</li>
+      <li><b>写和审必须不同模型。</b>评审最多 3 轮，第 4 轮交人。</li>
+      <li><b>每个任务必须有可执行验收。</b>pytest / tsc / 截图，缺一不算完成。</li>
+      <li><b>12/4 18:00 冻结。</b>之后只修提交阻断问题，不加功能。</li>
+    </ol>
+  </div>
+</section>
+
+<section id="s8">
+  <h2><span class="no">08</span>文档索引</h2>
+  <div class="tablewrap">
+    <table>
+      <tr><th>文件</th><th>内容</th><th>谁必读</th></tr>
+      <tr><td><a href="01_ARCHITECTURE.md">01_ARCHITECTURE.md</a></td><td>分层、目录、契约流、core/agent/data/frontend、离线、完整度</td><td>全员</td></tr>
+      <tr><td><a href="02_CONTRACTS.md">02_CONTRACTS.md</a></td><td>17 实体、12 接口、SSE、R/M/K/D/P/Q、数据格式、错误码</td><td>A/B/C</td></tr>
+      <tr><td><a href="03_WORKFLOW.md">03_WORKFLOW.md</a></td><td>RACI、任务状态机、评估/编码/评审、每日节奏、Git、AI 协议、门禁</td><td>全员</td></tr>
+      <tr><td><a href="04_TASKS.md">04_TASKS.md</a></td><td>6 个 Epic、49 个任务、6 天排期、关键路径、降级顺序</td><td>全员</td></tr>
+      <tr><td><a href="05_SUBMISSION.md">05_SUBMISSION.md</a></td><td>提交包、三种 Demo 形态、产品说明目录、90s 脚本、8 问、清单</td><td>C 主责，全员过</td></tr>
+      <tr><td><a href="06_AI_PROMPTS.md">06_AI_PROMPTS.md</a></td><td>通用上下文、A/B/C 提示词、评审者、架构红队、交接模板</td><td>全员</td></tr>
+      <tr><td><a href="07_REPO_SETUP.md">07_REPO_SETUP.md</a></td><td>GitHub 私有仓库初始化、邀请、CODEOWNERS、分支保护、Actions、worktree</td><td>全员</td></tr>
+    </table>
+  </div>
+  <div class="callout" style="margin-top:14px">
+    下一步：按 <code>04_TASKS.md</code> 的 Day 0 开工。先冻契约，再让三个人各自的 AI 拿提示词包进场。
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    AI × 出海 · 工程总览 v1.0 · 2026-11-29 · 知乎黑客松 S3<br>
+    产品权威：<a href="../../00_项目总览.html">00_项目总览.html</a> · <a href="../../02_产品架构.html">02_产品架构.html</a>　工程文档：<a href="../README.md">04_开发/README.md</a>
+  </div>
+</footer>
+
+</body>
+</html>

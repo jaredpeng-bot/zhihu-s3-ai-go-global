@@ -110,6 +110,8 @@ uvicorn app.main:app --reload --app-dir backend --port 8000
 | **B** | 单文件前端、ProjectStore、项目码/登录 UI、RAG、角色 prompt、视频 | `prototype/`、`backend/app/rag/`、`backend/agent/prompts/` |
 | **C** | `/api/projects`、`/api/auth`、OAuth key、SQLite 持久化、知识库、部署、评测、产品说明/提交包 | `backend/app/api/projects.py`、`auth.py`、`data/`、`deploy/`、`eval/`、`docs/submission/` |
 
+> 以上是默认 owner，不是锁死：实现方式、代码结构、任务顺序由 owner 决定；跨目录先沟通，换 owner 群里公告。
+
 ---
 
 ## 协作规则（今晚精简版）

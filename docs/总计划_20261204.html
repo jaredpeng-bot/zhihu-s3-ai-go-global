@@ -52,6 +52,32 @@
   仓库、契约、后端骨架、SQLite schema、CI 已就位；<b>不再由 A 代写 B/C 的实现</b>。A 的 Agent/chat 部分后续和用户一起写；B 负责前端/ProjectStore/RAG/视频；C 负责 projects/auth 后端、OAuth 拿 key、数据、部署、评测、提交材料。三人从各自工作包开始，用 git 分支 + PR 协作。
 </div>
 
+<h2><span class="no">00</span>硬约束与发挥空间</h2>
+<p>这份计划不是派工单。只锁下面 5 条，其他都由 owner 自己决定；B/C 之间可以换任务、换实现，A 只守契约和集成。<b>给 B/C 的工作包只写“要交付什么、边界在哪、怎么验收”，不规定“具体怎么写”；技术选型、代码结构、优化方案由他们自己定。</b></p>
+<div class="callout bad"><b class="t">不可改的 5 条</b>
+<ol style="margin-bottom:0">
+  <li><b>截止</b>：12/4 23:59 内部冻结；12/5 10:00–12/7 10:00 提交。</li>
+  <li><b>黄金路径</b>：打开 → 一句话 → 三步计划 → 引用 → 名词 → 角色回答；必须真。</li>
+  <li><b>契约字段</b>：`docs/02_CONTRACTS.md` 的字段/错误码；要改先找 A，不私自加。</li>
+  <li><b>main 可运行</b>：CI 绿、无密钥、无 `*.db`；坏了最后合并的人 15 分钟内修。</li>
+  <li><b>不编数据</b>：数字有来源或标「示例」；回放标「回放」；不承诺出单/认证。</li>
+</ol></div>
+<table>
+  <tr><th style="width:22%">可自由决定</th><th>例子</th></tr>
+  <tr><td><b>实现方式</b></td><td>ProjectStore 怎么写、BM25 用什么分词、SQLite 表怎么加索引、Docker 用 CloudBase 还是云主机</td></tr>
+  <tr><td><b>任务顺序</b></td><td>先做 RAG 还是先做项目码；先录视频还是先联调；只要 18:00 同步点能交东西</td></tr>
+  <tr><td><b>界面与文案</b></td><td>登录入口放哪、项目码怎么展示、视频叙事；B 自己定，不需要 A 批</td></tr>
+  <tr><td><b>任务归属</b></td><td>B/C 可以互换 OAuth、数据、部署中的任何一块；群里说一声，更新任务板即可</td></tr>
+  <tr><td><b>优化</b></td><td>18:00 主链通了以后，可以加缓存、加动画、加评测、换部署；21:00 后只修阻断</td></tr>
+</table>
+<div class="callout warn"><b class="t">需要协商的 4 类</b>
+<ul style="margin-bottom:0">
+  <li><b>跨目录</b>：改别人 owner 的文件，先发消息或开 PR，不直接改。</li>
+  <li><b>契约</b>：加字段/改错误码，找 A；A 改完通知全员并重生成 openapi。</li>
+  <li><b>新依赖/新服务</b>：Redis、MySQL、向量库、Node 服务，先问；今晚默认不加。</li>
+  <li><b>换人</b>：B/C 互换任务，两人 + A 在群里确认；A 不参与 OAuth/前端实现。</li>
+</ul></div>
+
 <h2><span class="no">01</span>目标与交付</h2>
 <p>给零基础想做 B2B 外贸的个人，一个“角色化 AI 团队工作台”：规划师带三步出规划，业务员带供应商，运营带获客，总管兜底；所有数字可追溯，断网也能演示。</p>
 <table>
@@ -82,16 +108,16 @@
   <tr><td>部署</td><td>Docker + CloudBase/云主机 + HTTPS；`data/` 持久卷；单 worker</td></tr>
 </table>
 
-<h2><span class="no">04</span>分工（以此为准）</h2>
+<h2><span class="no">04</span>默认分工（可协商交换）</h2>
 <table>
   <tr><th style="width:8%">人</th><th style="width:36%">负责</th><th style="width:30%">不负责</th><th>主要文件</th></tr>
   <tr><td><span class="pill a">A</span></td><td>契约、`/api/chat`、Agent loop/tools/guards、trace、eval cases、集成、提交</td><td>不写前端、不写 projects/auth、不部署、不写计划书</td><td>`backend/app/api/chat.py`、`backend/app/agent/`、`docs/02_CONTRACTS.md`</td></tr>
   <tr><td><span class="pill b">B</span></td><td>单文件前端、ProjectStore、项目码 UI、登录 UI、`/api/knowledge` + RAG、角色 prompt、90 秒视频</td><td>不写 projects/auth 后端、不拿 OAuth key、不改契约</td><td>`prototype/index_v5.html`、`backend/app/rag/`、`backend/agent/prompts/`</td></tr>
   <tr><td><span class="pill c">C</span></td><td>`/api/projects/*`、`/api/auth/zhihu/*`、OAuth App ID/Key、SQLite 持久化、知识库、部署/HTTPS、评测、产品说明/提交包</td><td>不写 Agent、不改前端交互、不写规划师 prompt</td><td>`backend/app/api/projects.py`、`auth.py`、`data/`、`deploy/`、`docs/submission/`</td></tr>
 </table>
-<p class="small">A 已经把骨架和契约搭好；B/C 接手自己那部分，可以重写实现，但不要改契约字段。OAuth 从“A 后端 + B UI”改为“C 端到端 + B 只做 UI”，因为 key 和部署都在 C 手里更顺。</p>
+<p class="small">A 已经把骨架和契约搭好；B/C 接手自己那部分，可以重写实现，但不要改契约字段。<b>OAuth 默认 C 端到端、B 只做 UI</b>，因为 key 和部署在 C 手里更顺；<b>B/C 也可以互换</b>，群里确认即可。A 不参与 OAuth 和前端实现。</p>
 
-<h2><span class="no">05</span>里程碑</h2>
+<h2><span class="no">05</span>建议节奏（18:00 / 21:00 / 23:59 三个同步点固定）</h2>
 <table>
   <tr><th style="width:16%">时间</th><th>必须发生</th><th style="width:28%">过不了怎么办</th></tr>
   <tr><td>15:30–16:00</td><td>三人 clone、认领工作包、开自己的分支</td><td>A 发 zip，仍要 clone 才能协作</td></tr>
@@ -152,6 +178,16 @@ git push -u origin HEAD
   <tr><td>`docs/08_开工与分工流程_20261204.html`</td><td>详细依赖、等待窗口、兜底（参考）</td></tr>
   <tr><td>`docs/09_今晚任务板_20261204.md`</td><td>可勾选任务</td></tr>
 </table>
+
+<h2><span class="no">10</span>优化与持续迭代（不锁死）</h2>
+<table>
+  <tr><th style="width:20%">阶段</th><th>可以做什么</th></tr>
+  <tr><td><b>18:00 前</b></td><td>只保黄金路径；不做性能/动画/重构；B/C 可以自行选实现，但不要换栈。</td></tr>
+  <tr><td><b>18:00–21:00</b></td><td>优化窗口：缓存、BM25 调参、UI 打磨、部署加固、评测补例；谁有想法谁提，owner 决定。</td></tr>
+  <tr><td><b>21:00–23:59</b></td><td>只修阻断；不做新功能、不换架构；优化写在“赛后清单”。</td></tr>
+  <tr><td><b>提交后 / 决赛前</b></td><td>可以继续做：组件化、Postgres/Redis、向量检索、监控、备份、可访问性、移动端；不推翻已提交版本。</td></tr>
+</table>
+<div class="callout info"><b class="t">提案方式（3 行）</b>谁想改方案，发三行：<b>改什么 / 为什么 / 影响谁</b>。自己目录 owner 可拍板；跨目录或改契约找 A；新依赖/新服务群里确认。不要用“优化”绕过验收。</div>
 
 <div class="callout warn">
   <b class="t">一句话</b>

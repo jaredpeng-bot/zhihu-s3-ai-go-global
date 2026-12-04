@@ -31,6 +31,8 @@
 </div></header>
 <main>
 
+<div class="callout info"><b class="t">分工固定，技术方案你定</b>这份文档只规定“交付什么、边界在哪、怎么验收”，不规定“怎么写”。SQLite 访问层、OAuth 实现、部署平台、数据管线、文档结构都由你决定；只要接口字段、验收和截止不变。需要改契约字段才找 A。</div>
+
 <h2><span class="no">01</span>你负责什么</h2>
 <table>
   <tr><th style="width:26%">交付</th><th>具体</th><th style="width:24%">文件</th></tr>
@@ -60,7 +62,7 @@
   <tr><td>自己</td><td>确认本机有没有 `zhihu-cli` 授权；没有就让 A 抓原始 JSON</td><td>16:00</td></tr>
 </table>
 
-<h2><span class="no">04</span>OAuth：你负责到哪一步</h2>
+<h2><span class="no">04</span>OAuth：默认你端到端（可与 B 交换）</h2>
 <ol>
   <li>赛事页面创建项目，拿 `ZHIHU_OAUTH_APP_ID` / `APP_KEY`；登记回调 URL（HTTPS、逐字符一致）。</li>
   <li>实现 `/api/auth/zhihu/start`、`/callback`、`/confirm`、`/me`、`/logout`；`app_key` 只在后端。</li>
@@ -79,7 +81,7 @@
   <li>App Key/LLM Key 只进 Secret，不进 Dockerfile、不进日志。</li>
 </ul>
 
-<h2><span class="no">06</span>今晚顺序</h2>
+<h2><span class="no">06</span>建议顺序（你可以重排）</h2>
 <ol>
   <li><b>15:40–16:30</b>：clone；确认部署账号/持久卷；开 20 条知识库；确认 CLI 授权。</li>
   <li><b>16:30–18:00</b>：projects 五端点联调；Docker 部署；`/api/health`；手机 4G 打开。</li>
@@ -114,6 +116,17 @@ git push -u origin HEAD
 </ul>
 
 <div class="callout warn"><b class="t">最容易翻车</b>CloudBase 容器无持久卷；OAuth 回调 URL 与登记差一个斜杠；CI 不跑 Docker build 却以为它会兜底。三件事都要手工验证。</div>
+
+<h2><span class="no">09</span>发挥与持续优化空间</h2>
+<p>分工固定，但下面这些都可以你决定；不用等 A 批，只要不违反硬约束。</p>
+<ul>
+  <li><b>存储实现</b>：SQLite 连接池/事务/索引/WAL 参数、state_json 结构细节；只要满足 API 与 409。</li>
+  <li><b>OAuth</b>：session 策略、tx 清理、错误页文案；协议缺口按契约处理，不假装有 state。</li>
+  <li><b>部署</b>：CloudBase / 云主机 / 反向代理选型；只要 HTTPS、持久卷、单 worker、重启不丢。</li>
+  <li><b>数据</b>：抓取 query 设计、去重、分级、覆盖率报告；只要每条可回源、不编。</li>
+  <li><b>评测/文档</b>：cases 组织、报告形式、计划书结构；只要数字实测、边界写清。</li>
+  <li><b>优化窗口</b>：18:30 部署通后做缓存/索引/日志；21:00 后只修阻断。赛后可以继续做迁移 Postgres、监控、备份。</li>
+</ul>
 
 </main>
 <footer>C 工作包 v1.0 · 2026-12-04 · 仓库：https://github.com/jaredpeng-bot/zhihu-s3-ai-go-global<br>接口字段：docs/02_CONTRACTS.md；总计划：docs/总计划_20261204.html</footer>

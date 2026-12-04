@@ -31,6 +31,8 @@
 </div></header>
 <main>
 
+<div class="callout info"><b class="t">分工固定，技术方案你定</b>这份文档只规定“交付什么、边界在哪、怎么验收”，不规定“怎么写”。你可以换实现、换顺序、加缓存、改交互；只要接口字段、验收和截止不变。需要改契约字段才找 A。</div>
+
 <h2><span class="no">01</span>你负责什么</h2>
 <table>
   <tr><th style="width:30%">交付</th><th>具体</th><th style="width:22%">文件</th></tr>
@@ -67,16 +69,17 @@
   <li><b>OAuth 没有 state</b>：不要写 state 校验；后端用 `oauth_tx` Cookie + 二次确认。你只做 UI。</li>
 </ul></div>
 
-<h2><span class="no">04</span>ProjectStore 规则</h2>
+<h2><span class="no">04</span>ProjectStore 行为要求（怎么实现你定）</h2>
+<p class="small">实现方式你选：localStorage、IndexedDB、内存缓存都行；下面只规定对外行为，不规定代码结构。</p>
 <ul>
   <li>业务代码只调用 `ProjectStore`，不直接碰 localStorage 或 fetch。</li>
-  <li>本地先写，UI 不等网络；远端 1.5s 防抖；`visibilitychange`/`pagehide` 补一次。</li>
+  <li>本地先写，UI 不等网络；远端防抖间隔你定（建议 1–2s）；页面隐藏/关闭前补一次。</li>
   <li>409 不静默覆盖：载入服务端 latest，toast「已在别处更新」。</li>
   <li>项目码换绑前提示「将替换当前本地进度」，确认才切。</li>
-  <li>远端不可用：隐藏项目码，chip「仅本地」，后台 30s 重试；恢复后补传。</li>
+  <li>远端不可用：隐藏项目码，chip「仅本地」，后台定期重试；恢复后补传。</li>
 </ul>
 
-<h2><span class="no">05</span>今晚顺序</h2>
+<h2><span class="no">05</span>建议顺序（你可以重排）</h2>
 <ol>
   <li><b>15:40–16:30</b>：clone；打开 `prototype/index_v5.html`；列出四个调用点；写 `agentChat()` + mock。</li>
   <li><b>16:30–18:00</b>：接真 `/api/chat`；ProjectStore 双写；项目码 UI；失败/超时/断网三态。</li>
@@ -110,6 +113,17 @@ git push -u origin HEAD
 </ul>
 
 <div class="callout bad"><b class="t">如果只能保三件</b>前端能打开、`/api/chat` 接通、刷新不丢。RAG 界面和登录 UI 可以后置；视频不能省。</div>
+
+<h2><span class="no">08</span>发挥与持续优化空间</h2>
+<p>分工固定，但下面这些都可以你决定；不用等 A 批，只要不违反硬约束。</p>
+<ul>
+  <li><b>交互</b>：聚光引导节奏、规划师对话框布局、项目码/登录入口位置、移动端手势。</li>
+  <li><b>ProjectStore</b>：本地缓存结构、合并策略、同步状态展示、冲突提示文案。</li>
+  <li><b>RAG</b>：分词、权重、缓存、top-k、引用展示；只要无结果不编、每条可回源。</li>
+  <li><b>Prompt</b>：角色语气、追问策略、引用格式；数字仍只能来自 facts。</li>
+  <li><b>视频</b>：叙事、镜头、字幕风格；只要 90 秒、真实界面、无隐私。</li>
+  <li><b>优化窗口</b>：18:00 主链通了以后做；21:00 后只修阻断。赛后可以继续做性能、可访问性、组件化。</li>
+</ul>
 
 </main>
 <footer>B 工作包 v1.0 · 2026-12-04 · 仓库：https://github.com/jaredpeng-bot/zhihu-s3-ai-go-global<br>接口字段：docs/02_CONTRACTS.md；总计划：docs/总计划_20261204.html</footer>

@@ -1,7 +1,6 @@
 # 目录所有权（GitHub CODEOWNERS）
-# 临时状态：B/C 的 GitHub 用户名尚未提供，先全部指向 A，保证 PR 能自动请求评审。
-# 收到用户名后：
-#   B 的目录 → @B；C 的目录 → @C；A 的目录保持 @jaredpeng-bot。
+# B 已确认：@dongzichen4206-hub。C 的 GitHub 用户名待确认，暂指向 A。
+# C 确认后：把 C 的目录换成 @C；A 的目录保持 @jaredpeng-bot。
 
 # 架构 / 契约 / 仓库规则 / 集成（A）
 /backend/app/api/chat.py      @jaredpeng-bot
@@ -20,11 +19,11 @@
 /CLAUDE.md                    @jaredpeng-bot
 
 # B：单文件前端、ProjectStore、RAG、角色 prompt
-/prototype/                          @jaredpeng-bot
-/backend/app/rag/                    @jaredpeng-bot
-/backend/app/knowledge.py            @jaredpeng-bot
-/backend/app/api/knowledge_api.py    @jaredpeng-bot
-/backend/agent/prompts/              @jaredpeng-bot
+/prototype/                          @dongzichen4206-hub
+/backend/app/rag/                    @dongzichen4206-hub
+/backend/app/knowledge.py            @dongzichen4206-hub
+/backend/app/api/knowledge_api.py    @dongzichen4206-hub
+/backend/agent/prompts/              @dongzichen4206-hub
 
 # C：projects/auth 后端、SQLite、数据、部署、评测、提交材料
 /backend/app/api/projects.py   @jaredpeng-bot

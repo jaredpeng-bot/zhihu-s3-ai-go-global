@@ -129,6 +129,7 @@ uvicorn app.main:app --reload --app-dir backend --port 8000
 | 文档 | 用途 |
 |---|---|
 | `docs/总计划_20261204.html` | **唯一总计划**：目标、范围、架构、分工、里程碑、git 规则、兜底 |
+| `docs/架构讲义_Agent_20261204.html` | A 的架构地图 + Agent 七讲顺序 + 标识符小抄 |
 | `docs/A_工作包_20261204.html` | A 与用户一起写：契约、chat/agent、guards、eval、集成、提交 |
 | `docs/B_工作包_20261204.html` | B 自己搞：前端、ProjectStore、项目码/登录 UI、RAG、视频 |
 | `docs/C_工作包_20261204.html` | C 自己搞：projects/auth 后端、OAuth key、数据、部署、评测、提交包 |

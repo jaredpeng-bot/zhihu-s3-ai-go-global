@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>架构讲义 · 从工作台到 Agent</title>
+<style>
+  :root{--ink:#1a1a1a;--sub:#5b6470;--line:#e3e6ea;--bg:#fbfbfa;--brand:#0b5cad;--soft:#eaf2fb;--warn:#b45309;--warnbg:#fef6e7;--ok:#0f766e;--okbg:#e8f5f3;--bad:#b91c1c;--badbg:#fdecec}
+  *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:"PingFang SC","Microsoft YaHei",-apple-system,"Segoe UI",sans-serif;font-size:15px;line-height:1.78}
+  header{background:linear-gradient(135deg,#0b5cad,#123c63);color:#fff;padding:32px 24px}header .wrap,main,footer{max-width:1000px;margin:0 auto}
+  h1{margin:0 0 8px;font-size:26px}.lead{margin:0;color:#cfe0f2;font-size:14px}.meta{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;font-size:12.5px;color:#bcd4ec}
+  main{padding:28px 20px 80px}h2{font-size:20px;margin:40px 0 8px;padding-top:8px;border-top:1px solid var(--line)}h2:first-of-type{border-top:none}
+  h2 .no{color:var(--brand);margin-right:8px}h3{font-size:16px;margin:22px 0 8px;padding-left:10px;border-left:3px solid var(--brand)}
+  p{margin:9px 0}.small{font-size:13px;color:var(--sub)}
+  table{width:100%;border-collapse:collapse;margin:12px 0;background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden;font-size:13.5px}
+  th,td{padding:9px 11px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{background:#f4f6f8;font-size:12.8px}tr:last-child td{border-bottom:none}
+  code{font-family:Consolas,Menlo,monospace;font-size:.92em;background:#f1f3f5;padding:1px 5px;border-radius:4px}
+  pre{background:#0f1720;color:#e6edf3;padding:14px 16px;border-radius:8px;overflow-x:auto;font-size:12.5px;line-height:1.65}
+  pre.light{background:#f6f8fa;color:#1f2328;border:1px solid var(--line)}
+  pre code{background:none;padding:0;color:inherit;font-size:inherit}
+  ul,ol{margin:7px 0 7px 22px;padding:0}li{margin:4px 0}
+  .callout{border:1px solid;border-radius:9px;padding:13px 15px;margin:14px 0;background:#fff;font-size:14px}.callout b.t{display:block;margin-bottom:4px}
+  .info{background:var(--soft);border-color:#c9ddf2}.info b.t{color:var(--brand)}.warn{background:var(--warnbg);border-color:#f3d9a4}.warn b.t{color:var(--warn)}.ok{background:var(--okbg);border-color:#bfe3dd}.ok b.t{color:var(--ok)}.bad{background:var(--badbg);border-color:#f2c2c2}.bad b.t{color:var(--bad)}
+  .pill{display:inline-block;padding:1px 7px;border-radius:20px;font-size:11px;border:1px solid var(--line);background:#fff;color:var(--sub)}
+  footer{max-width:1000px;margin:0 auto;padding:22px 20px 60px;border-top:1px solid var(--line);color:var(--sub);font-size:12.5px}
+  @media print{@page{size:A4;margin:14mm}body{background:#fff;font-size:10.5pt}header{padding:16px}main{max-width:none}h2{page-break-after:avoid}table,.callout,pre{page-break-inside:avoid}pre{background:#f6f8fa;color:#1f2328;border:1px solid #ddd}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>架构讲义：从工作台到 Agent</h1>
+  <p class="lead">先看整张地图，再按依赖顺序写。每个模块只回答三个问题：它接收什么、它输出什么、它不做什么。</p>
+  <div class="meta"><span>2026-12-04</span><span>对象：A（与用户共创）</span><span>配套：docs/02_CONTRACTS.md</span></div>
+</div></header>
+<main>
+
+<h2><span class="no">00</span>一张图</h2>
+<pre><code>[浏览器] prototype/index_v5.html
+  UI / 9 步引导 / 规则与测算 / ProjectStore / 名词抽屉
+        │  fetch（同源）
+        ▼
+[FastAPI] backend/app
+  main.py                 组装路由、静态页、health
+  ├─ /api/chat        → api/chat.py → agent/runtime.py
+  │                                   ├─ tools.py
+  │                                   ├─ guardrails.py
+  │                                   └─ trace.py
+  ├─ /api/knowledge   → api/knowledge_api.py → knowledge.py（BM25）
+  ├─ /api/projects/*  → api/projects.py → db.py → SQLite
+  └─ /api/auth/*      → api/auth.py → 知乎 OAuth
+        │
+        ▼
+[数据]
+  data/app.db          projects / users / sessions / oauth_state
+  data/knowledge.json  知乎证据（C 产出）
+  localStorage         ProjectState 的离线兜底</code></pre>
+<p>这张图里，A 要写的是 <code>agent/runtime.py</code>、<code>tools.py</code>、<code>guardrails.py</code>、<code>trace.py</code>，以及把它们接进 <code>api/chat.py</code>。前端、projects/auth、知识库、部署分别归 B/C。</p>
+
+<h2><span class="no">01</span>五层，各管什么</h2>
+<table>
+  <tr><th style="width:16%">层</th><th style="width:34%">负责</th><th style="width:28%">不负责</th><th>文件</th></tr>
+  <tr><td><b>表现层</b></td><td>界面、9 步引导、名词抽屉、规则/测算、ProjectStore</td><td>不调用模型算数字；不直接写 SQLite</td><td><code>prototype/index_v5.html</code>（B）</td></tr>
+  <tr><td><b>接口层</b></td><td>HTTP 入参/出参、Cookie、错误码、静态页</td><td>不写业务判断；不做长逻辑</td><td><code>backend/app/api/*.py</code>、<code>main.py</code>（A/C/B）</td></tr>
+  <tr><td><b>编排层</b></td><td>角色 prompt、工具循环、<code>state_patch</code>、护栏、trace</td><td>不改变前端算好的数字；不直接写库</td><td><code>backend/app/agent/*</code>（A）</td></tr>
+  <tr><td><b>数据层</b></td><td>项目/用户/会话持久化；知识库文件；本地兜底</td><td>不解释用户意图；不做对话</td><td><code>db.py</code>、<code>data/*</code>（C/B）</td></tr>
+  <tr><td><b>基础设施</b></td><td>Docker、HTTPS、持久卷、Secret、CI</td><td>不写产品逻辑</td><td><code>deploy/</code>、<code>.github/</code>（C/A）</td></tr>
+</table>
+<div class="callout info"><b class="t">一句话</b>前端负责“算什么”，后端负责“怎么说、怎么提议、怎么校验”，数据层负责“记住”。三层不要互相越界。</div>
+
+<h2><span class="no">02</span>一次对话的完整数据流（手算版）</h2>
+<p>用户说：<b>“我预算 5 万，兼职，想做德国市场。”</b></p>
+<pre class="light"><code>① 前端组包
+state = { profile: { budget: 50000, time: "part-time" },
+          marketId: "DE", step: 1 }
+facts = { profileSummary: "5 万 / 兼职 / 德国" }
+history = [{ role: "user", summary: "想做外贸但不知道卖什么" }]
+
+② POST /api/chat
+{ role: "planner", step: 1, message: "我预算 5 万，兼职，想做德国市场",
+  state, facts, history }
+
+③ runtime 编排
+  读 state/facts → 检索 top-k 知识 → 拼 system + facts + history + citations
+  → LLM 决定调用工具 update_profile({budget:50000, time:"part-time"})
+  → tools.py 校验参数，返回 patch
+  → runtime 合并 patch，最多 6 步 / 60 秒
+  → guardrails 检查数字/禁语/引用
+  → 返回 ChatResponse
+
+④ 前端
+  合并 state_patch（白名单）→ 重算 plan → rerender
+  ProjectStore.save：localStorage 立即写；远端 1.5s 防抖
+
+⑤ 失败
+  LLM 超时/无 key → mode="offline"，模板回复，不白屏</code></pre>
+<p>关键点：<b>模型不直接改状态</b>。它只能返回一个“提议修改”的 <code>state_patch</code>；由 runtime/tools 校验后，前端或编排层才合并。这样数字可追溯、状态可回滚。</p>
+
+<h2><span class="no">03</span>名字别混：同一个词在不同层的含义</h2>
+<table>
+  <tr><th style="width:16%">名字</th><th style="width:32%">在这一层是什么</th><th>在哪</th></tr>
+  <tr><td><code>state</code></td><td>① 前端完整的 <b>ProjectState</b>；② <code>/api/chat</code> 请求里裁剪过的快照；③ 模型看到的 facts 摘要</td><td>前端 / ChatRequest / prompt</td></tr>
+  <tr><td><code>memory</code></td><td>前端“已知字段/损失值”的对象；<b>不是模型的长期记忆</b></td><td>ProjectState</td></tr>
+  <tr><td><code>session</code></td><td>OAuth 登录后的应用会话（SQLite <code>sessions</code>）；<b>不是对话会话</b></td><td>C 的 auth</td></tr>
+  <tr><td><code>version</code></td><td>① 项目版本（409 用）；② 应用版本；③ 契约版本</td><td>projects / health / docs</td></tr>
+  <tr><td><code>source</code> / <code>url</code></td><td>知识库来源；契约统一用 <code>url</code>，不要再写 <code>source</code></td><td>knowledge / citations</td></tr>
+  <tr><td><code>tool</code></td><td>① Python 函数；② 给 LLM 的 JSON Schema；③ 一次 tool_call 事件</td><td>tools.py / runtime / trace</td></tr>
+  <tr><td><code>runtime</code></td><td>编排循环；不是 Python 解释器/运行时</td><td>agent/runtime.py</td></tr>
+</table>
+
+<h2><span class="no">04</span>A 的 Agent 模块：五个文件</h2>
+<table>
+  <tr><th style="width:18%">文件</th><th style="width:36%">它做什么</th><th style="width:22%">输入 → 输出</th><th>不做什么</th></tr>
+  <tr><td><code>tools.py</code></td><td>工具 schema + 纯函数：<code>update_profile</code> / <code>select_market</code> / <code>select_category</code> / <code>mark_step_done</code> / <code>search_knowledge</code></td><td>args + state → <code>ToolResult</code></td><td>不调 LLM；不写数据库</td></tr>
+  <tr><td><code>runtime.py</code></td><td>组 context、调模型、分发 tool calls、循环、停止条件、合并 patch</td><td><code>ChatRequest</code> → <code>ChatResponse</code></td><td>不实现具体工具逻辑</td></tr>
+  <tr><td><code>guardrails.py</code></td><td>数字溯源、缺数据拒答、禁语、引用必须存在、字段白名单</td><td>reply + patch + citations → 通过/拒绝</td><td>不改写业务结论</td></tr>
+  <tr><td><code>trace.py</code></td><td>记录每一步：读了什么、调了什么工具、数字从哪来</td><td>event(type, payload) → JSONL</td><td>不参与决策</td></tr>
+  <tr><td><code>api/chat.py</code></td><td>薄路由：接请求、调 runtime、捕获异常、回离线模板</td><td>HTTP → HTTP</td><td>不写 prompt/循环</td></tr>
+</table>
+
+<h3>关键标识符（读代码时按这个认）</h3>
+<table>
+  <tr><th style="width:22%">标识符</th><th style="width:16%">类型</th><th>说明</th></tr>
+  <tr><td><code>ChatRequest</code></td><td><span class="pill">Pydantic 类</span></td><td>字段：<code>role/step/message/state/facts/history</code></td></tr>
+  <tr><td><code>ChatResponse</code></td><td><span class="pill">Pydantic 类</span></td><td>字段：<code>reply/state_patch/citations/finish_step/warnings/mode</code></td></tr>
+  <tr><td><code>state_patch</code></td><td><span class="pill">字段 / JSON</span></td><td>模型提议的修改；白名单：profile/facts/pending/decisions/marketId/categoryId/step</td></tr>
+  <tr><td><code>ProjectState</code></td><td><span class="pill">前端对象</span></td><td>唯一状态；localStorage 兜底 + SQLite 主档</td></tr>
+  <tr><td><code>ProjectStore</code></td><td><span class="pill">前端接口</span></td><td><code>load()</code> / <code>save()</code>；Local + Remote 适配器</td></tr>
+  <tr><td><code>search()</code></td><td><span class="pill">方法</span></td><td>BM25 检索；输入 query/marketId/categoryId/top_k</td></tr>
+  <tr><td><code>Citation</code></td><td><span class="pill">Pydantic 类</span></td><td>字段：<code>id/title/snippet/url/date/grade/score</code></td></tr>
+  <tr><td><code>ToolResult</code></td><td><span class="pill">数据类/接口</span></td><td><code>ok / patch / pending / error / facts_used</code></td></tr>
+  <tr><td><code>run_chat()</code></td><td><span class="pill">方法</span></td><td>runtime 入口；输入 ChatRequest，输出 ChatResponse</td></tr>
+  <tr><td><code>Trace</code></td><td><span class="pill">类</span></td><td><code>event()</code> 写 JSONL；不参与决策</td></tr>
+</table>
+
+<h2><span class="no">05</span>为什么这样分层</h2>
+<table>
+  <tr><th style="width:26%">设计</th><th>原因</th></tr>
+  <tr><td>前端算数字，后端只叙述</td><td>模型会编价格/关税；把计算放确定性代码里，模型只引用 <code>facts</code>，可复算、可审计。</td></tr>
+  <tr><td>工具是纯函数</td><td>不依赖 LLM，可以单独 pytest；模型只决定“调哪个、传什么”。</td></tr>
+  <tr><td>runtime 单独一层</td><td>循环、停止条件、上下文组装、patch 合并都在一处；换模型只换 LLM adapter。</td></tr>
+  <tr><td>guardrails 单独一层</td><td>确定性检查，不和 prompt 混；失败可拒绝/降级，不靠模型自觉。</td></tr>
+  <tr><td>trace 单独一层</td><td>答辩/排错能复现：每一步输入、工具、数字来源。</td></tr>
+  <tr><td>BM25 不用向量</td><td>20–200 条规模；每条可回源；“为什么召回这条”可解释。向量是赛后优化。</td></tr>
+  <tr><td>chat 无状态 + ProjectState 持久化</td><td>重启/换设备不丢；对话请求可水平扩展；OAuth session 另算。</td></tr>
+</table>
+
+<h2><span class="no">06</span>三条数据流，分开看</h2>
+<h3>6.1 对话流</h3>
+<pre class="light"><code>用户 → 前端 state/facts → /api/chat → runtime
+  → LLM/tool loop → state_patch + citations → 前端合并 → UI</code></pre>
+<h3>6.2 持久化流</h3>
+<pre class="light"><code>前端 ProjectStore.save
+  ├─ LocalStore：localStorage 立即写
+  └─ RemoteStore：/api/projects/* → SQLite（1.5s 防抖）
+冲突：409 → 载入 latest，不静默覆盖
+换设备：6 位项目码 resume</code></pre>
+<h3>6.3 知识流</h3>
+<pre class="light"><code>C 抓取/清洗 → data/knowledge.json
+  → 启动加载/BM25 索引
+  → /api/knowledge 或 runtime 内部 search()
+  → citations（每条 url/date/grade）
+  → 前端引用 chip / 右侧来源</code></pre>
+<h3>6.4 OAuth 流（可选）</h3>
+<pre class="light"><code>start → 知乎授权 → callback（authorization_code）
+  → 换 token → /user → 二次确认 → session
+  → 绑定 project_id；失败/无 key → 隐藏登录，匿名继续</code></pre>
+
+<h2><span class="no">07</span>按依赖顺序写：七讲</h2>
+<table>
+  <tr><th style="width:8%">讲</th><th style="width:26%">主题</th><th style="width:30%">写什么</th><th>验收</th></tr>
+  <tr><td>1</td><td>工具是什么</td><td><code>tools.py</code> 的 schema + <code>update_profile</code></td><td>6 条单测；非法参数被拒</td></tr>
+  <tr><td>2</td><td>工具结果与 patch</td><td><code>select_market</code> / <code>select_category</code> / <code>mark_step_done</code></td><td>每个工具单测；未知字段忽略</td></tr>
+  <tr><td>3</td><td>Agent 循环</td><td><code>runtime.py</code>：LLM adapter、tool dispatch、6 步/60s 停止</td><td>mock LLM 能走完一条工具链</td></tr>
+  <tr><td>4</td><td>上下文与记忆</td><td>facts 摘要、history 截断、pending vs confirmed</td><td>不把聊天全文塞进 prompt</td></tr>
+  <tr><td>5</td><td>护栏</td><td><code>guardrails.py</code>：数字溯源、拒答、禁语、引用</td><td>编数字/无引用被拦</td></tr>
+  <tr><td>6</td><td>可观测</td><td><code>trace.py</code> + eval cases</td><td>每一步可复现；失败案例落盘</td></tr>
+  <tr><td>7</td><td>集成</td><td><code>api/chat.py</code> 接线、离线回退、B/C 联调</td><td>黄金路径 + 断网不白屏</td></tr>
+</table>
+<div class="callout warn"><b class="t">学习方式</b>每一讲：先给概念图和手算例子 → 给接口/测试（不写实现）→ 你写 → 我 review → 跑测试 → 下一讲。一个函数一停，不跳步。</div>
+
+<h2><span class="no">08</span>第一讲预告：<code>update_profile</code></h2>
+<p>它是“模型把用户说的话变成结构化事实”的最小工具。输入是模型提取的字段，输出是一个 <b>提议 patch</b>，不是直接写库。</p>
+<pre class="light"><code>输入（模型给的 args）
+{ "budget": 50000, "time": "part-time", "risk": "conservative" }
+
+工具要做
+1. 只接受白名单字段：budget/time/risk/language/supplyChain
+2. budget 必须是正数；time/risk 必须是枚举
+3. 合法字段 → pending（等用户确认）或 facts（已确认）
+4. 非法字段 → error，不抛 500
+5. 返回 ToolResult，不写数据库
+
+测试
+① 正常预算 50000
+② 缺 budget
+③ budget = -1
+④ time = "sometimes"
+⑤ risk = "aggressive"
+⑥ 多传一个未知字段 "age" → 忽略</code></pre>
+<div class="callout info"><b class="t">下一步</b>我先给 <code>tools.py</code> 的接口草案和这 6 条测试，你写 <code>update_profile</code> 的实现；我 review 后再进第二讲。</div>
+
+<h2><span class="no">09</span>术语小抄</h2>
+<table>
+  <tr><th style="width:18%">词</th><th>人话</th></tr>
+  <tr><td>Agent</td><td>会“决定下一步做什么”的程序：模型选工具，runtime 执行，结果再喂回模型。</td></tr>
+  <tr><td>Tool</td><td>一个确定性函数 + 一份给模型看的 JSON Schema；模型只负责选和填参数。</td></tr>
+  <tr><td>Tool call</td><td>模型返回的一次“我要调用 X，参数是 Y”，不是真正执行。</td></tr>
+  <tr><td>Loop</td><td>模型 → 工具 → 结果 → 模型，直到停止条件（步数/时间/任务完成）。</td></tr>
+  <tr><td>Context</td><td>每次喂给模型的全部文本：system + facts + history 摘要 + 知识引用。</td></tr>
+  <tr><td>Guardrail</td><td>确定性检查：数字有没有来源、有没有禁语、引用是否真实。</td></tr>
+  <tr><td>Trace</td><td>每一步的流水账，用于复现和答辩。</td></tr>
+  <tr><td>Eval</td><td>一组固定输入 + 期望行为，用来防止改 prompt 后回归。</td></tr>
+  <tr><td>RAG</td><td>先检索证据，再让模型基于证据回答；不等于向量库。</td></tr>
+  <tr><td>BM25</td><td>按词频/稀有度打分的检索算法；可解释、无需模型。</td></tr>
+</table>
+
+</main>
+<footer>
+  架构讲义 v1.0 · 2026-12-04 · 配套：docs/02_CONTRACTS.md、docs/A_工作包_20261204.html<br>
+  原则：先地图，后模块；先接口/测试，后实现；一个函数一停。
+</footer>
+</body>
+</html>

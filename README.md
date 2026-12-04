@@ -1,6 +1,7 @@
 # AI × 出海 · 工程目录（2026-12-04）
 
 > 知乎黑客松 S3 · 3 人队 · 提交窗口 12/5 10:00 – 12/7 10:00
+> 仓库：<https://github.com/jaredpeng-bot/zhihu-s3-ai-go-global>（Private）
 > 产品权威：`../00_项目总览.html`、`../02_产品架构.html`
 > 工程/协作权威：`docs/08_开工与分工流程_20261204.html`、`docs/02_CONTRACTS.md`
 

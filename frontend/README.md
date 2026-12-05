@@ -65,8 +65,20 @@ node frontend/tests/browser.mjs
 
 测试浏览器使用临时配置，不接触个人 Chrome 登录会话。覆盖客户新增/刷新、保存视图、表格交互、客户独立 AI 历史、选择联动、跨浏览器项目码、详细工作台、导航和响应式布局。截图与结果保存在 `docs/demo/premium-v2/`。
 
-本轮后端基线：108 项测试通过，Ruff 通过；TypeScript 和生产构建通过。真实在线模型、真实 OAuth 与生产发布需要原有凭据和部署环境，本轮没有替用户上传 GitHub 或发布到公网。
+本轮后端基线：108 项测试通过，Ruff 通过；TypeScript 和生产构建通过。真实在线模型、真实 OAuth 与生产发布需要原有凭据和部署环境，React UI 已在 PR #3 中提交；公网部署由 C 确认。
 
 ## 合并建议
 
 从最新 develop 建立 `feat/b-premium-ui-v2`，提交 frontend 源码、锁文件、`prototype/legacy-engine.html` 与生成后的 `prototype/index_v5.html`。避免用整包覆盖 A/C 最新代码；让 A 添加前端构建检查到 CI，C 按原流程部署。保留已有接口与持久化验收，后续再逐个替换兼容表单。
+
+## B 工作包功能补齐（2026-12-06）
+
+- 新手起步为原生 React 页面：约束确认 → 市场预览并确认 → 品类匹配 → 当前方案。引导浮层仍关闭，业务起步入口保留。四步为呈现层进度，未修改后端 step 契约。
+- 个人档案与规划师共享现有 ProjectState / workspace。五个关键条件未确认时显示待补充；城市、技能、偏好、排除项、验厂放在可选折叠区。
+- 在线只接收并校验 API state_patch；离线才使用本地解析，支持多轮候选累积。模糊输入继续追问，确认后才写入档案并让受影响方案重新核查。
+- 起步和档案使用同一份规划师对话；按项目隔离，保留刷新/跨浏览器项目码续接。
+- 引用保留 url、日期、等级；FOB/MOQ 等术语解释改为可见侧栏。设置中保留同步状态、恢复项目码、按 oauth_enabled 显示登录；远端失效隐藏项目码。
+
+验收：`node frontend/tests/b-work-package.mjs`，与 `node frontend/tests/browser.mjs` 配合运行。真实在线模型与 OAuth 仍需有凭据的环境联调；在线 patch 测试为明确的模拟响应。RAG、角色 prompts、API 路径与后端数据结构未在此次修复中修改。
+
+原 B 包的 90 秒视频要求仍有效：旧视频不是新 React UI 的最终录屏，须在功能冻结后重新录制并交给 C，不把旧视频当作新版验收通过。

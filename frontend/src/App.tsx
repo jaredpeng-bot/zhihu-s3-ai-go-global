@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   Activity,
   ArrowDownToLine,
@@ -15,6 +22,7 @@ import {
   Command as CommandIcon,
   Download,
   Ellipsis,
+  FileText,
   Globe2,
   HelpCircle,
   Inbox,
@@ -48,6 +56,7 @@ import {
   Stage,
 } from "./components/customer-table";
 import { Copilot } from "./components/copilot";
+import { Onboarding, ProfilePage } from "./components/onboarding";
 import {
   Analytics,
   Markets,
@@ -70,6 +79,13 @@ import {
 
 const navigation = [
   { id: "overview", label: "工作概览", en: "Overview", icon: LayoutDashboard },
+  {
+    id: "onboarding",
+    label: "新手起步",
+    en: "Getting Started",
+    icon: ListChecks,
+  },
+  { id: "profile", label: "个人档案", en: "My Profile", icon: FileText },
   { id: "markets", label: "市场情报", en: "Market Intelligence", icon: Globe2 },
   { id: "leads", label: "线索发现", en: "Lead Discovery", icon: Target },
   {
@@ -99,7 +115,7 @@ export default function App() {
   const frame = useRef<HTMLIFrameElement>(null);
   const [engine, setEngine] = useState<TradeEngine | null>(null),
     [view, setView] = useState<ProjectView | null>(null);
-  const [page, setPage] = useState("customers"),
+  const [page, setPage] = useState("onboarding"),
     [collapsed, setCollapsed] = useState(false),
     [mobileNav, setMobileNav] = useState(false),
     [copilot, setCopilot] = useState(() => innerWidth >= 1280),
@@ -122,6 +138,9 @@ export default function App() {
     }),
     [resumeCode, setResumeCode] = useState("");
   const [importBusy, setImportBusy] = useState(false);
+  const [term, setTerm] = useState<string | null>(null);
+  const projectSeen = useRef<string | undefined>(undefined),
+    initialPage = useRef(false);
   const importInput = useRef<HTMLInputElement>(null);
   const html = useMemo(engineDocument, []);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -137,24 +156,56 @@ export default function App() {
   const isExample = storedCustomers.length === 0;
   const customers = isExample ? sampleCustomers : storedCustomers;
   const activeCustomer = selected
-    ? customers.find((c) => c.id === selected.id) || selected
+    ? customers.find((c) => c.id === selected.id) || customers[0] || null
     : customers[0] || null;
   const current = navigation.find((n) => n.id === page) || {
     label: "设置",
     en: "Settings",
     icon: Settings2,
   };
+  const glossaryEntry = view?.glossary.find((item) => item.id === term);
   const navigate = useCallback((id: string) => {
     setPage(id);
     setMobileNav(false);
   }, []);
+  useLayoutEffect(() => {
+    if (!view) return;
+    if (!initialPage.current) {
+      initialPage.current = true;
+      if (view.state.customers.length || view.state.orders.length)
+        setPage("customers");
+    }
+    const id = view.meta.id;
+    if (projectSeen.current && id && projectSeen.current !== id) {
+      setSelected(null);
+      setDetail(null);
+      setNote("");
+      setWorkflow(null);
+      setTerm(null);
+    }
+    if (id) projectSeen.current = id;
+  }, [view?.meta.id, !!view]);
+  useEffect(() => {
+    const handle = (e: Event) => setTerm((e as CustomEvent<string>).detail);
+    window.addEventListener("trade:glossary", handle);
+    const flush = () => engine?.invoke("flushLifecycle");
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("trade:glossary", handle);
+      window.removeEventListener("pagehide", flush);
+    };
+  }, [engine]);
   const openWorkflow = useCallback(
     (nav: string, tab?: string, id?: string) => {
+      if (nav === "profile" || nav === "onboard") {
+        navigate(nav === "profile" ? "profile" : "onboarding");
+        return;
+      }
       if (!engine) return;
       engine.invoke("openWorkflow", nav, tab, id);
       setWorkflow(nav);
     },
-    [engine],
+    [engine, navigate],
   );
   async function loadAuth() {
     try {
@@ -333,6 +384,9 @@ export default function App() {
     <div
       className={
         "workspace-shell " +
+        (page === "onboarding" || page === "profile"
+          ? "planning-workspace "
+          : "") +
         (collapsed ? "sidebar-collapsed " : "") +
         (copilot ? "with-copilot " : "")
       }
@@ -535,6 +589,9 @@ export default function App() {
                   (
                     {
                       customers: "管理全球客户关系，让每一次跟进更有方向。",
+                      onboarding:
+                        "从个人约束到起步方案，让对话真正影响你的选择。",
+                      profile: "对话、个人档案与业务规则共用同一份项目状态。",
                       leads: "发现、整理与验证潜在客户，建立有价值的联系。",
                       markets: "结合个人约束，比较市场、合规与产品机会。",
                       overview: "你的业务进度、关键任务与下一步。",
@@ -637,6 +694,23 @@ export default function App() {
                   />
                 </>
               )}
+              {page === "onboarding" && engine && (
+                <Onboarding
+                  view={view}
+                  engine={engine}
+                  notify={notify}
+                  openSupplier={() => openWorkflow("supplier", "compare")}
+                  onStepChat={() => setCopilot(true)}
+                />
+              )}
+              {page === "profile" && engine && (
+                <ProfilePage
+                  view={view}
+                  engine={engine}
+                  notify={notify}
+                  onPlanning={() => navigate("onboarding")}
+                />
+              )}
               {page === "overview" && (
                 <Overview
                   view={view}
@@ -685,26 +759,35 @@ export default function App() {
                         重新同步
                       </Button>
                     </div>
-                    <label className="field-label">
-                      当前项目码
-                      <div className="input-with-action">
-                        <input
-                          readOnly
-                          value={view.meta.code || "服务暂不可用"}
-                        />
-                        <Button
-                          onClick={() => {
-                            if (view.meta.code)
-                              navigator.clipboard
-                                .writeText(view.meta.code)
-                                .then(() => notify("项目码已复制"));
-                          }}
-                          disabled={!view.meta.code}
-                        >
-                          复制
-                        </Button>
-                      </div>
-                    </label>
+                    {view.remoteAvailable ? (
+                      <label className="field-label">
+                        当前项目码
+                        <div className="input-with-action">
+                          <input
+                            readOnly
+                            value={view.meta.code || "服务暂不可用"}
+                          />
+                          <Button
+                            onClick={() => {
+                              if (view.meta.code)
+                                navigator.clipboard
+                                  .writeText(view.meta.code)
+                                  .then(() => notify("项目码已复制"))
+                                  .catch(() =>
+                                    notify("复制失败，请手动选择项目码复制"),
+                                  );
+                            }}
+                            disabled={!view.meta.code}
+                          >
+                            复制
+                          </Button>
+                        </div>
+                      </label>
+                    ) : (
+                      <p className="data-footnote" role="status">
+                        远端暂不可用，项目码已隐藏；当前进度仍保存在本机，恢复后自动补传。
+                      </p>
+                    )}
                     <label className="field-label">
                       恢复其他项目
                       <div className="input-with-action">
@@ -740,9 +823,13 @@ export default function App() {
                       (auth.user ? (
                         <Button
                           onClick={async () => {
-                            await engine?.invoke("logout");
-                            await loadAuth();
-                            notify("已退出登录");
+                            try {
+                              await engine?.invoke("logout");
+                              await loadAuth();
+                              notify("已退出登录");
+                            } catch {
+                              notify("退出失败，请稍后重试");
+                            }
                           }}
                         >
                           退出 @{auth.user.name}
@@ -750,8 +837,19 @@ export default function App() {
                       ) : (
                         <Button
                           onClick={async () => {
-                            await engine?.invoke("save");
-                            location.assign("/api/auth/zhihu/start");
+                            try {
+                              const r = await fetch("/api/auth/me", {
+                                credentials: "same-origin",
+                              });
+                              if (!r.ok) throw Error();
+                              const state = await r.json();
+                              if (!state.oauth_enabled) throw Error();
+                              await engine?.invoke("save");
+                              location.assign("/api/auth/zhihu/start");
+                            } catch {
+                              setAuth(null);
+                              notify("登录暂不可用，当前本地进度已保留");
+                            }
                           }}
                         >
                           知乎登录
@@ -809,9 +907,10 @@ export default function App() {
           onCustomer={() => {
             if (activeCustomer && ["customers", "leads"].includes(page))
               selectCustomer(activeCustomer);
-            else openWorkflow("profile");
+            else navigate("profile");
           }}
           notify={notify}
+          onTerm={setTerm}
         />
       )}
 
@@ -1102,6 +1201,25 @@ export default function App() {
               取消
             </Button>
           </div>
+        </SheetContent>
+      </Sheet>
+      <Sheet
+        open={!!glossaryEntry}
+        onOpenChange={(open) => !open && setTerm(null)}
+      >
+        <SheetContent title={glossaryEntry?.title || "外贸术语"}>
+          {glossaryEntry && (
+            <div className="customer-form">
+              <h2>{glossaryEntry.title}</h2>
+              <p>{glossaryEntry.plain}</p>
+              <h3>术语说明</h3>
+              <p>{glossaryEntry.standard}</p>
+              <div className="form-note">
+                <ShieldCheck size={15} />
+                离线词条参考，实际交易规则与费用需独立核验。
+              </div>
+            </div>
+          )}
         </SheetContent>
       </Sheet>
       {workflow && (

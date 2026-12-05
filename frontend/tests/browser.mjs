@@ -8,14 +8,14 @@ try{
  const errors=[];b.cdp.on(e=>{if(e.method==='Runtime.exceptionThrown')errors.push(e.params.exceptionDetails.exception?.description||e.params.exceptionDetails.text)});
  const p=await b.page();await p.send('Emulation.setDeviceMetricsOverride',{width:1600,height:1000,deviceScaleFactor:1,mobile:false});
  await p.send('Page.navigate',{url:'http://127.0.0.1:8770/'});
- let ready=false;for(let i=0;i<120;i++){await pause(100);if(await p.evaluate('!!document.querySelector(".business-table tbody tr")')){ready=true;break}}
+ let ready=false;for(let i=0;i<120;i++){await pause(100);if(await p.evaluate('!!document.getElementById("trade-engine")?.contentWindow?.TradeBridge')){ready=true;break}}
  if(!ready)throw Error('Workspace failed to initialize: '+JSON.stringify(errors));
  await pause(300);
  const input=async(label,value)=>p.evaluate(`(()=>{const el=document.querySelector(${JSON.stringify('[aria-label="'+label+'"]')});if(!el)throw Error('Input missing');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,${JSON.stringify(value)});el.dispatchEvent(new Event('input',{bubbles:true}));})()`);
  const click=async(selector)=>{await p.evaluate(`document.querySelector(${JSON.stringify(selector)})?.click()`);await pause(80)};
  const button=async(text)=>{await p.evaluate(`(()=>{const b=Array.from(document.querySelectorAll('button')).find(b=>b.textContent.trim()===${JSON.stringify(text)});if(!b)throw Error('Missing button: '+${JSON.stringify(text)});if(b.getAttribute('aria-haspopup')==='menu')b.dispatchEvent(new PointerEvent('pointerdown',{button:0,bubbles:true,pointerType:'mouse'}));else b.click()})()`);await pause(100)};
  const bridge='document.getElementById("trade-engine").contentWindow.TradeBridge';
- await p.evaluate(`${bridge}.invoke('save')`);
+ await p.evaluate(`${bridge}.invoke('save')`);await button('客户管理');
  check(await p.evaluate('document.querySelectorAll(".business-table tbody tr").length===10'),'React table displays paginated sample customers');
  check(await p.evaluate('document.querySelector(".data-notice").textContent.includes("虚构示例")'),'sample records are clearly distinguished');
  check(await p.evaluate(`!!${bridge}.snapshot().meta.id`),'existing ProjectStore initializes a remote project');
@@ -67,7 +67,7 @@ try{
  await button('设置');
  check(await p.evaluate(`!!document.querySelector('[aria-label="恢复项目码"]')`),'project resume remains accessible in settings');
  await button('市场情报');await button('继续选品与测算');
- check(await p.evaluate('document.getElementById("trade-engine").classList.contains("engine-visible")'),'existing planning workflow remains accessible');
+ check(await p.evaluate('!!document.querySelector(".onboarding-native")'),'native planning workflow remains accessible');await button('报价与订单');await button('创建报价');
   check(await p.evaluate('document.getElementById("trade-engine").contentWindow.document.getElementById("main").getBoundingClientRect().width>900'),'detailed planning uses the full slide-over width');
  await writeFile(new URL('planning-workflow.png',out),Buffer.from((await p.send('Page.captureScreenshot',{format:'png'})).data,'base64'));
  await click('[aria-label="关闭业务工作台"]');await button('数据分析');await pause(300);

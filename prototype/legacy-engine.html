@@ -3770,10 +3770,10 @@ const profileEnumsB={time:['full','part','weekend'],english:['ok','need_translat
 function checkedProfileB(value){
   const result={};if(!objectB(value))return result;
   for(const [key,allowed] of Object.entries(profileEnumsB)){
-    if(allowed.includes(value[key]) && value[key]!==state.profile[key])result[key]=value[key];
+    if(allowed.includes(value[key]) && (value[key]!==state.profile[key] || !state.memory.known.includes(key)))result[key]=value[key];
   }
-  if(typeof value.budget==='number' && Number.isFinite(value.budget) && value.budget>0 && value.budget<=10000000 && value.budget!==state.profile.budget)result.budget=value.budget;
-  if(typeof value.travel==='boolean' && value.travel!==state.profile.travel)result.travel=value.travel;
+  if(typeof value.budget==='number' && Number.isFinite(value.budget) && value.budget>0 && value.budget<=10000000 && (value.budget!==state.profile.budget || !state.memory.known.includes('budget')))result.budget=value.budget;
+  if(typeof value.travel==='boolean' && (value.travel!==state.profile.travel || !state.memory.known.includes('travel')))result.travel=value.travel;
   for(const key of ['city','skills','style','excluded']){
     if(typeof value[key]==='string' && value[key].length<=300 && value[key]!==state.profile[key])result[key]=value[key];
   }
@@ -3804,7 +3804,7 @@ function applyAgentPatchB(patch,text='',finishStep=null){
     const value=explicit[key] || pending[key] || patch[key];
     if(items.some(item=>item.id===value) && value!==state[key])next[key]=value;
   }
-  const profile=checkedProfileB(pending.profile || patch.profile);
+  const profile=checkedProfileB({...state.pending?.profile,...(pending.profile || patch.profile || {})});
   if(Object.keys(profile).length)next.profile=profile;
   const step=Number.isInteger(patch.step)?patch.step:
     finishStep===state.onboardStep?state.onboardStep+1:null;
@@ -3819,7 +3819,7 @@ function conversationChoiceRowsB(){
   const display=(key,value)=>key==='budget'?cny(value):
     (key==='time'?TIME_LABEL5[value]:key==='english'?ENG_LABEL5[value]:key==='supply'?SUP_LABEL5[value]:key==='risk'?RISK_LABEL5[value]:null) || String(value);
   for(const [key,value] of Object.entries(checkedProfileB(p.profile))){
-    rows.push([labels[key],display(key,state.profile[key])+' → '+display(key,value)]);
+    rows.push([labels[key],(state.memory.known.includes(key)?display(key,state.profile[key]):'待确认')+' → '+display(key,value)]);
   }
   for(const [key,items,label] of [['marketId',MARKETS,'目标市场'],['categoryId',CATEGORIES,'主推品类']]){
     const item=items.find(x=>x.id===p[key]);if(item && item.id!==state[key])rows.push([label,(items.find(x=>x.id===state[key])?.name||'未选择')+' → '+item.name]);

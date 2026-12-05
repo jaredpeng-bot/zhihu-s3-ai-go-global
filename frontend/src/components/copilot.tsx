@@ -15,6 +15,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { Button } from "./ui/button";
+import { TextBlock } from "./text-block";
 import type { Customer } from "../data";
 import type { Citation, TradeEngine, ProjectView } from "../engine";
 interface Message {
@@ -39,6 +40,7 @@ export function Copilot({
   onClose,
   onCustomer,
   notify,
+  onTerm,
 }: {
   engine: TradeEngine | null;
   view: ProjectView | null;
@@ -47,33 +49,46 @@ export function Copilot({
   onClose: () => void;
   onCustomer: () => void;
   notify: (text: string) => void;
+  onTerm: (id: string) => void;
 }) {
   const [input, setInput] = useState(""),
     [busy, setBusy] = useState(false),
     [threads, setThreads] = useState<Record<string, Message[]>>({});
   const role =
-    page === "markets"
+    page === "markets" || page === "onboarding" || page === "profile"
       ? "planner"
       : page === "outreach"
         ? "ops"
         : page === "inquiry" || page === "leads"
           ? "sales"
           : "boss";
-  const key = page + ":" + (customer?.id || "workspace");
+  const key =
+    (view?.meta.id || "local") +
+    ":" +
+    (view?.state.currentProductId || "current") +
+    ":" +
+    role +
+    ":" +
+    page +
+    ":" +
+    (customer?.id || "workspace");
+  const planning = role === "planner" && !customer;
   const roomId = customer
     ? "g-v2-" + role + "-" + customer.id
     : role === "ops"
       ? "biz"
       : role;
   const storedMessages: Message[] = (
-    view?.state.rooms.find((r: any) => r.id === roomId)?.messages || []
+    role === "planner" && !customer
+      ? view?.state.memory.dialogue_history || []
+      : view?.state.rooms.find((r: any) => r.id === roomId)?.messages || []
   ).map((m: any) => ({
     text: m.text,
     user: m.actor === "user",
     mode: m.mode,
     citations: m.citations,
   }));
-  const messages = threads[key] || storedMessages;
+  const messages = planning ? storedMessages : threads[key] || storedMessages;
   const context = useRef(key),
     end = useRef<HTMLDivElement>(null);
   context.current = key;
@@ -120,7 +135,7 @@ export function Copilot({
         <span className="copilot-logo">
           <Sparkles size={16} />
         </span>
-        <strong>知海 Copilot</strong>
+        <strong>{planning ? "规划师" : "知海 Copilot"}</strong>
         <button
           className="icon-button"
           aria-label="收起 AI 助手"
@@ -158,6 +173,8 @@ export function Copilot({
                 (
                   {
                     markets: "市场与选品",
+                    onboarding: "起步规划与个人约束",
+                    profile: "个人档案",
                     suppliers: "供应商工作台",
                     orders: "报价与订单",
                     logistics: "物流与追踪",
@@ -179,100 +196,131 @@ export function Copilot({
               <span className="sparkle-square">
                 <Sparkles size={19} />
               </span>
-              <h3>让下一步，更清晰。</h3>
-              <p>结合当前客户和业务记录，帮你分析信息、准备内容，推进工作。</p>
+              <h3>
+                {planning ? "先从你的预算和时间开始。" : "让下一步，更清晰。"}
+              </h3>
+              <p>
+                {planning
+                  ? "直接说你的情况，候选信息会进入约束表，由你确认。每次只补一个关键条件。"
+                  : "结合当前客户和业务记录，帮你分析信息、准备内容，推进工作。"}
+              </p>
             </div>
-            <div className="insight-heading">
-              <span>建议关注</span>
-              <span className="tiny-label">
-                {customer?.sample ? "示例上下文" : "当前资料"}
-              </span>
-            </div>
-            <div className="insight">
-              <Target size={16} />
-              <div>
-                <b>
-                  {customer?.stage === "negotiating"
-                    ? "优先确认付款条件"
-                    : "先补齐客户关键资料"}
-                </b>
-                <p>
-                  {customer?.stage === "negotiating"
-                    ? "报价前复核数量、交期与付款方式，避免未确认的赊销风险。"
-                    : "核实采购需求、联系人和企业信息，再决定是否进入重点跟进。"}
-                </p>
+            {planning ? (
+              <div className="copilot-actions">
                 <button
-                  onClick={() =>
-                    send(
-                      "请根据当前客户资料，列出还需要核实的关键信息，不要编造客户背景或报价。",
-                    )
-                  }
+                  onClick={() => setInput("我的预算是...，计划...投入。")}
                 >
-                  查看分析
-                  <ArrowUpRight size={12} />
+                  说明预算和时间
+                  <ArrowUpRight size={13} />
+                </button>
+                <button onClick={() => send("我还需要补充哪些个人信息？")}>
+                  看看还缺什么信息
+                  <ArrowUpRight size={13} />
+                </button>
+                <button
+                  onClick={() => setInput("我想把市场改成...，品类换成...。")}
+                >
+                  讨论市场与品类
+                  <ArrowUpRight size={13} />
                 </button>
               </div>
-            </div>
-            <div className="insight">
-              <TrendingUp size={16} />
-              <div>
-                <b>用事实推进下一次沟通</b>
-                <p>将已核实规格、样品和交期整理成明确问题，减少来回确认。</p>
-                <button
-                  onClick={() =>
-                    send(
-                      "请为当前客户制定三个下一步跟进行动，区分已知事实与待核验信息。",
-                    )
-                  }
-                >
-                  制定跟进计划
-                  <ArrowUpRight size={12} />
-                </button>
-              </div>
-            </div>
-            <div className="copilot-actions">
-              <button
-                onClick={() =>
-                  send(
-                    "请研究当前客户的背景：仅引用已提供资料和可回源证据，无外部检索能力时明确说明。",
-                  )
-                }
-              >
-                <SearchIcon />
-                客户背景研究
-                <ArrowUpRight size={13} />
-              </button>
-              <button
-                onClick={() =>
-                  send(
-                    "请为当前客户生成简洁的英文首封联系邮件，未知规格、数量和交期使用待确认说明，标记草稿，不自动发送。",
-                  )
-                }
-              >
-                <Mail size={15} />
-                起草个性化邮件
-                <ArrowUpRight size={13} />
-              </button>
-              <button
-                onClick={() =>
-                  send(
-                    "请分析当前市场与品类的合规和竞争关注点，引用实际证据，不编造实时行情。",
-                  )
-                }
-              >
-                <TrendingUp size={15} />
-                市场与竞品分析
-                <ArrowUpRight size={13} />
-              </button>
-            </div>
-            <div className="copilot-source">
-              <FileText size={13} />
-              <span>
-                依据当前档案与知识库
-                <br />
-                <small>示例资料不代表实时商业信息</small>
-              </span>
-            </div>
+            ) : (
+              <>
+                <div className="insight-heading">
+                  <span>建议关注</span>
+                  <span className="tiny-label">
+                    {customer?.sample ? "示例上下文" : "当前资料"}
+                  </span>
+                </div>
+                <div className="insight">
+                  <Target size={16} />
+                  <div>
+                    <b>
+                      {customer?.stage === "negotiating"
+                        ? "优先确认付款条件"
+                        : "先补齐客户关键资料"}
+                    </b>
+                    <p>
+                      {customer?.stage === "negotiating"
+                        ? "报价前复核数量、交期与付款方式，避免未确认的赊销风险。"
+                        : "核实采购需求、联系人和企业信息，再决定是否进入重点跟进。"}
+                    </p>
+                    <button
+                      onClick={() =>
+                        send(
+                          "请根据当前客户资料，列出还需要核实的关键信息，不要编造客户背景或报价。",
+                        )
+                      }
+                    >
+                      查看分析
+                      <ArrowUpRight size={12} />
+                    </button>
+                  </div>
+                </div>
+                <div className="insight">
+                  <TrendingUp size={16} />
+                  <div>
+                    <b>用事实推进下一次沟通</b>
+                    <p>
+                      将已核实规格、样品和交期整理成明确问题，减少来回确认。
+                    </p>
+                    <button
+                      onClick={() =>
+                        send(
+                          "请为当前客户制定三个下一步跟进行动，区分已知事实与待核验信息。",
+                        )
+                      }
+                    >
+                      制定跟进计划
+                      <ArrowUpRight size={12} />
+                    </button>
+                  </div>
+                </div>
+                <div className="copilot-actions">
+                  <button
+                    onClick={() =>
+                      send(
+                        "请研究当前客户的背景：仅引用已提供资料和可回源证据，无外部检索能力时明确说明。",
+                      )
+                    }
+                  >
+                    <SearchIcon />
+                    客户背景研究
+                    <ArrowUpRight size={13} />
+                  </button>
+                  <button
+                    onClick={() =>
+                      send(
+                        "请为当前客户生成简洁的英文首封联系邮件，未知规格、数量和交期使用待确认说明，标记草稿，不自动发送。",
+                      )
+                    }
+                  >
+                    <Mail size={15} />
+                    起草个性化邮件
+                    <ArrowUpRight size={13} />
+                  </button>
+                  <button
+                    onClick={() =>
+                      send(
+                        "请分析当前市场与品类的合规和竞争关注点，引用实际证据，不编造实时行情。",
+                      )
+                    }
+                  >
+                    <TrendingUp size={15} />
+                    市场与竞品分析
+                    <ArrowUpRight size={13} />
+                  </button>
+                </div>
+                <div className="copilot-source">
+                  <FileText size={13} />
+                  <span>
+                    依据当前档案与知识库
+                    <br />
+                    <small>示例资料不代表实时商业信息</small>
+                  </span>
+                </div>
+              </>
+            )}
           </>
         )}
         {messages.map((m, i) => (
@@ -290,7 +338,11 @@ export function Copilot({
                 </>
               )}
             </span>
-            <div>{m.text}</div>
+            <TextBlock
+              text={m.text}
+              terms={view?.glossary || []}
+              onTerm={onTerm}
+            />
             {!m.user && (
               <small className="message-provenance">
                 {m.mode === "online"

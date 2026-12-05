@@ -1,0 +1,399 @@
+.global-sidebar nav {
+  overflow-y: auto;
+  min-height: 0;
+  scrollbar-width: thin;
+}
+.planning-workspace {
+  --copilot: 500px;
+}
+.onboarding-progress {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 18px;
+  margin-bottom: 24px;
+}
+.onboarding-progress button {
+  border: 0;
+  background: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #667085;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.onboarding-progress button > span {
+  width: 23px;
+  height: 23px;
+  border: 1px solid #dde3ee;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+}
+.onboarding-progress .active {
+  color: #3458d4;
+  font-weight: 500;
+}
+.onboarding-progress .active > span {
+  background: #3458d4;
+  color: white;
+  border-color: #3458d4;
+}
+.onboarding-progress .done > span {
+  background: #edf7f1;
+  color: #16865c;
+}
+.onboarding-progress button > svg {
+  color: #b1b8c4;
+  margin-left: 8px;
+}
+.onboarding-intro {
+  margin-bottom: 24px;
+}
+.onboarding-intro h2 {
+  font-size: 19px;
+  line-height: 1.6;
+}
+.onboarding-intro p {
+  font-size: 12px;
+  line-height: 1.9;
+  color: #667085;
+  max-width: 750px;
+  margin: 8px 0 12px;
+}
+.constraint-table {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  overflow: hidden;
+  max-width: 800px;
+}
+.constraint-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 15px 18px;
+  border-bottom: 1px solid var(--border);
+  background: #fcfdff;
+}
+.constraint-heading h3 {
+  font-size: 13px;
+}
+.constraint-heading > span {
+  font-size: 10px;
+  color: #667085;
+}
+.constraint-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 17px 18px;
+  border-bottom: 1px solid #edf0f4;
+}
+.constraint-row > span {
+  font-size: 12px;
+  color: #667085;
+  width: 95px;
+  flex: none;
+}
+.constraint-row > div {
+  flex: 1;
+}
+.constraint-row b {
+  font-size: 13px;
+  font-weight: 500;
+  color: #344054;
+}
+.constraint-row small {
+  display: block;
+  font-size: 9px;
+  margin-top: 4px;
+}
+.constraint-row .unknown-value {
+  color: #98a2b3;
+  font-weight: 400;
+}
+.candidate-label {
+  color: #936827;
+}
+.confirmed-label {
+  color: #667085;
+}
+.constraint-edit {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+.constraint-edit input,
+.constraint-edit select {
+  border: 1px solid #dde3ed;
+  border-radius: 5px;
+  background: white;
+  padding: 6px 8px;
+  width: 200px;
+  max-width: 100%;
+  font-size: 12px;
+  min-width: 0;
+}
+.constraint-footer {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  font-size: 10px;
+  color: #667085;
+  padding: 12px 18px;
+  background: #fbfcfe;
+}
+.onboarding-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 22px 0;
+  max-width: 1100px;
+}
+.onboarding-action > span {
+  color: #667085;
+  font-size: 11px;
+  line-height: 1.8;
+}
+.onboarding-market-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(230px, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.onboarding-market-layout .business-table {
+  font-size: 11px;
+}
+.onboarding-market-layout .business-table th {
+  font-size: 10px;
+}
+.onboarding-market-layout .business-table td {
+  height: 65px;
+  white-space: normal;
+}
+.market-preview {
+  padding: 21px;
+}
+.market-preview h3 {
+  font-size: 20px;
+  margin: 12px 0;
+}
+.market-preview .record-properties > div {
+  grid-template-columns: 85px 1fr;
+}
+.market-preview .empty-state {
+  padding: 50px 5px;
+}
+.category-choice-table .category-reason {
+  white-space: normal;
+  min-width: 200px;
+  max-width: 380px;
+  font-size: 11px;
+  line-height: 1.8;
+}
+.category-choice-table b {
+  font-size: 12px;
+  font-weight: 500;
+}
+.native-plan {
+  max-width: 800px;
+  padding: 20px 22px;
+}
+.native-plan-heading {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 18px;
+}
+.native-plan-heading h3 {
+  font-size: 16px;
+}
+.native-plan .record-properties {
+  margin-bottom: 0;
+}
+.native-plan .record-properties > div {
+  grid-template-columns: 110px 1fr;
+}
+.native-plan .record-properties dt,
+.native-plan .record-properties dd {
+  font-size: 12px;
+  line-height: 1.9;
+}
+.native-profile {
+  max-width: 850px;
+}
+.native-profile .native-plan {
+  margin-top: 10px;
+}
+.native-profile .native-plan .section-heading {
+  padding: 0 0 15px;
+}
+.plan-ready {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 10px;
+  color: #16865c;
+  background: #edf7f1;
+  border-radius: 4px;
+  padding: 4px 7px;
+  margin-bottom: 15px;
+}
+.readable-message {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.readable-message p {
+  margin: 0 0 8px;
+}
+.readable-message p:last-child {
+  margin-bottom: 0;
+}
+.message-list-item {
+  display: flex;
+  gap: 7px;
+  margin: 6px 0;
+}
+.readable-message strong {
+  font-weight: 600;
+  color: #344054;
+}
+.readable-message code {
+  font-size: 10px;
+  padding: 1px 4px;
+  background: #f1f4f8;
+  border-radius: 3px;
+  white-space: pre-wrap;
+}
+.readable-message a {
+  color: #3458d4;
+  text-decoration: underline;
+}
+.term-inline {
+  border: 0;
+  background: none;
+  font: inherit;
+  color: #3458d4;
+  padding: 0;
+  border-bottom: 1px dotted #8b9cd1;
+  cursor: pointer;
+}
+.planning-workspace .ai-message {
+  font-size: 12px;
+}
+.planning-workspace .copilot-greeting h3 {
+  font-size: 17px;
+}
+.planning-workspace .compose-box textarea {
+  height: 85px;
+}
+.planning-workspace .pending-changes {
+  font-size: 11px;
+}
+.planning-workspace .context-record b {
+  font-size: 12px;
+}
+@media (max-width: 1279px) {
+  .planning-workspace .copilot {
+    width: min(480px, 100vw);
+  }
+  .onboarding-market-layout {
+    grid-template-columns: 1fr;
+  }
+  .planning-workspace .copilot-compose {
+    padding: 16px;
+  }
+  .onboarding-progress {
+    gap: 12px;
+    overflow: auto;
+  }
+}
+@media (max-width: 767px) {
+  .onboarding-progress {
+    gap: 12px;
+    padding-bottom: 16px;
+  }
+  .onboarding-progress button {
+    gap: 5px;
+    font-size: 10px;
+  }
+  .onboarding-progress button > svg {
+    margin-left: 2px;
+  }
+  .constraint-heading {
+    padding: 13px;
+  }
+  .constraint-heading > span {
+    font-size: 9px;
+    max-width: 120px;
+    text-align: right;
+  }
+  .constraint-row {
+    padding: 15px 13px;
+    gap: 9px;
+  }
+  .constraint-row > span {
+    width: 72px;
+    font-size: 11px;
+  }
+  .constraint-edit {
+    flex-wrap: wrap;
+  }
+  .constraint-edit input,
+  .constraint-edit select {
+    width: 100%;
+  }
+  .constraint-footer {
+    font-size: 9px;
+    align-items: flex-start;
+    padding: 12px;
+  }
+  .onboarding-action {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .onboarding-action > .button {
+    margin-left: auto;
+  }
+  .onboarding-intro h2 {
+    font-size: 17px;
+  }
+  .onboarding-intro p {
+    font-size: 11px;
+  }
+  .native-plan {
+    padding: 16px;
+  }
+  .native-plan-heading {
+    flex-wrap: wrap;
+  }
+  .native-plan-heading h3 {
+    font-size: 14px;
+  }
+  .native-plan .record-properties > div {
+    grid-template-columns: 85px 1fr;
+  }
+  .onboarding-market-layout .business-table {
+    min-width: 450px;
+  }
+  .category-choice-table {
+    min-width: 670px;
+  }
+  .planning-workspace .copilot {
+    width: 100vw;
+  }
+}
+
+.advanced-profile { margin-top:16px; padding:16px; }
+.advanced-profile summary { cursor:pointer; font-size:12px; font-weight:600; }
+.advanced-profile form { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:16px; margin-top:16px; align-items:end; }
+.advanced-profile label { display:grid; gap:8px; font-size:12px; color:var(--secondary-text,#667085); }
+.advanced-profile input,.advanced-profile select { width:100%; min-height:34px; border:1px solid #E4E7EC; border-radius:6px; padding:6px 8px; background:white; color:#101828; }

@@ -4,46 +4,86 @@
 
 - `data/` 必须是**持久目录**；否则容器重启后 `projects` / `sessions` 全丢。
 - 只跑 **1 个 uvicorn worker**；SQLite 不适合多 worker 并发写。
-- `data/app.db` 不进 git；部署前备份。
-- OAuth 回调 URL 必须与赛事页面登记**逐字符一致**（协议/域名/路径/末尾斜杠）。
-- App Key、LLM Key 只放平台 Secret，不进镜像、不进日志。
+- `data/app.db` 不进 Git；部署前备份。
+- OAuth 回调 URL 必须与赛事页面登记**逐字符一致**（协议、域名、路径、末尾斜杠）。
+- App Key、LLM Key、Session Secret 只放平台 Secret 或本地 `.env`，不进镜像、不进日志。
+- Compose 默认只提供本机 HTTP；公网 HTTPS 由 CloudBase 或云主机反向代理提供，不能把本机 HTTP 验收写成 HTTPS 通过。
 
 ## 本地 Docker
 
+在仓库根目录准备 `.env`（参考根目录 `.env.example`），至少设置随机 `SESSION_SECRET`。Compose 会拒绝使用旧的 `change-me` 默认值。
+
 ```bash
-cd D:/知乎黑客松_出海/04_开发
-docker compose -f deploy/docker-compose.yml up --build -d
+docker build -f deploy/Dockerfile -t zhihu-s3-ai-go-global:local .
+docker compose --env-file .env -f deploy/docker-compose.yml up --build -d
+docker compose --env-file .env -f deploy/docker-compose.yml ps
 curl http://localhost:8080/api/health
 ```
 
-数据落在宿主机 `data/app.db`。删容器不删数据；删 `data/app.db` 才会清空。
+数据落在宿主机 `data/app.db`。删容器不删数据；删 `data/app.db` 才会清空。镜像内健康检查只认定 `ok=true` 且 `db=ok`。
 
-## 重启验证（18:30 前必须做）
+### 本地冒烟
+
+默认 `AGENT_MODE=offline` 时：
 
 ```bash
-# 1. 浏览器打开 / 调接口创建一个项目，记住项目码
-curl -s -c cookies.txt -X POST http://localhost:8080/api/projects \
-  -H 'Content-Type: application/json' -d '{"state":{"step":1}}'
+python scripts/smoke_demo.py \
+  --base-url http://127.0.0.1:8080 \
+  --environment local \
+  --expect-offline \
+  --output docs/submission/smoke-report.md
+```
+
+若明确配置了在线模型，去掉 `--expect-offline`。脚本检查首页、健康接口、规划师对话和知识检索，不调用评测集，不代替人工浏览器验收。
+
+## 重启与持久化验证
+
+```bash
+# 1. 创建项目并记录返回的项目码
+curl -c cookies.txt -X POST http://localhost:8080/api/projects \
+  -H 'Content-Type: application/json' \
+  -d '{"state":{"step":1}}'
 
 # 2. 重启容器
-docker compose -f deploy/docker-compose.yml restart
+docker compose --env-file .env -f deploy/docker-compose.yml restart
 
 # 3. 用同一个项目码续接
-curl -s -b cookies.txt -X POST http://localhost:8080/api/projects/resume \
-  -H 'Content-Type: application/json' -d '{"code":"<项目码>"}'
+curl -b cookies.txt -X POST http://localhost:8080/api/projects/resume \
+  -H 'Content-Type: application/json' \
+  -d '{"code":"<项目码>"}'
 ```
+
+`cookies.txt` 含会话信息，不得提交。验证后删除本地临时文件。
 
 ## CloudBase / 云主机
 
-- CloudBase 云托管：自定义容器，端口 8080；确认是否支持持久卷。**不支持就把 `data/` 挂到支持持久化的路径，或改用云主机。**
-- 云主机：2C2G 起，Docker + Caddy 反代 8080，自动 HTTPS；防火墙只开 80/443/22。
-- 环境变量见仓库根 `.env.example`；`APP_BASE_URL`、`ZHIHU_OAUTH_REDIRECT_URI` 必须与公网地址一致。
+### CloudBase 云托管
 
-## 部署后验收
+1. 新建自定义容器服务，使用 `deploy/Dockerfile`，容器端口 `8080`。
+2. 确认持久卷能力并挂载 `data/`；不支持持久化时停止上线，改用支持持久卷的云主机。
+3. 在平台 Secret 中配置 `SESSION_SECRET`；按需配置 `LLM_*` 和 `ZHIHU_OAUTH_*`。
+4. 将 `APP_BASE_URL` 与 `ZHIHU_OAUTH_REDIRECT_URI` 设置为平台分配的公网 HTTPS 地址。
+5. 完成平台 HTTPS、健康检查和重启持久化验收后，再对外提交链接。
 
-- [ ] 手机 4G 打开公网 URL
-- [ ] `/api/health` 返回 `ok=true`、`db=ok`
-- [ ] 创建项目 → 刷新仍在
-- [ ] 重启容器 → 项目码仍能续接
-- [ ] `knowledge_items > 0`（C 的 20 条入库后）
-- [ ] OAuth 有凭证时登录/退出；没有则入口隐藏
+### 云主机
+
+- 建议至少 2C2G，安装 Docker；Caddy 等反向代理监听 80/443，转发到本机 8080。
+- 防火墙仅开放必要端口；不要直接把 8080 暴露为公网明文服务。
+- 域名 DNS、HTTPS 证书和持久卷均需要实际验证，本仓库不虚构公网地址。
+
+## 公网部署后验收
+
+```bash
+python scripts/smoke_demo.py \
+  --base-url https://<实际域名> \
+  --environment public \
+  --output docs/submission/public-smoke-report.md
+```
+
+- [ ] 手机 4G 打开公网 HTTPS URL，首页可操作。
+- [ ] `/api/health` 返回 `ok=true`、`db=ok`、`knowledge_items>0`。
+- [ ] 创建项目 → 刷新仍在。
+- [ ] 重启容器 → 项目码仍能续接。
+- [ ] 公网冒烟报告实际通过，失败项已处理。
+- [ ] OAuth 有凭证时验证登录/退出；没有凭证时入口隐藏。
+- [ ] 回调地址与赛事后台完全一致；Access Token 未出现在前端或日志。

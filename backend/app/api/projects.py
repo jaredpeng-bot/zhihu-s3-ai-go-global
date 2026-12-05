@@ -133,10 +133,26 @@ def save_project(project_id: str, payload: ProjectSave, request: Request):
                 detail={"code": "VERSION_CONFLICT", "message": "版本不一致", "latest": latest},
             )
         stamp = now_iso()
-        conn.execute(
-            "UPDATE projects SET state_json = ?, version = version + 1, updated_at = ? WHERE id = ?",
-            (json.dumps(payload.state, ensure_ascii=False), stamp, project_id),
+        updated = conn.execute(
+            "UPDATE projects SET state_json = ?, version = version + 1, updated_at = ?"
+            " WHERE id = ? AND version = ?",
+            (
+                json.dumps(payload.state, ensure_ascii=False),
+                stamp,
+                project_id,
+                payload.base_version,
+            ),
         )
+        if updated.rowcount != 1:
+            conn.rollback()
+            row = _get(conn, project_id)
+            if not row:
+                raise HTTPException(status_code=404, detail={"code": "NO_PROJECT"})
+            latest = _public(_row_to_project(row))
+            raise HTTPException(
+                status_code=409,
+                detail={"code": "VERSION_CONFLICT", "message": "版本不一致", "latest": latest},
+            )
         conn.commit()
         row = _get(conn, project_id)
     return {"id": row["id"], "version": row["version"], "updatedAt": row["updated_at"]}

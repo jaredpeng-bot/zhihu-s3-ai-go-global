@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from ..agent.runtime import run_chat
+from ..agent.runtime import offline_chat, run_chat
 from ..knowledge import search
 from ..models import ChatRequest, ChatResponse, Citation
 
@@ -37,4 +37,7 @@ def chat(payload: ChatRequest) -> ChatResponse:
     except Exception:  # noqa: BLE001 - 知识库坏了也不能让聊天 500
         citations = []
 
-    return run_chat(payload, citations)
+    try:
+        return run_chat(payload, citations)
+    except Exception:  # noqa: BLE001 - 最后一道兜底，聊天不能 500
+        return offline_chat(payload, "对话服务异常，已回退到离线规则")

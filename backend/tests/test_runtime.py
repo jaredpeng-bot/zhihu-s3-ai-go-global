@@ -4,13 +4,13 @@
     cd D:\\知乎黑客松_出海\\04_开发\\backend
     python -m pytest tests/test_runtime.py -q
 
-现在应该 11 passed。
+现在应该 12 passed。
 所有测试都用 FakeLLM 脚本化返回，不需要真 key。
 """
 
 import json
 
-from app.agent.runtime import ALL_SCHEMAS, run_chat
+from app.agent.runtime import ALL_SCHEMAS, build_messages, run_chat
 from app.models import ChatRequest
 
 
@@ -120,6 +120,19 @@ def test_runtime_applies_guardrails_to_model_reply():
     assert "120" not in result.reply
     assert "需核验" in result.reply
     assert any("未溯源金额" in w for w in result.warnings)
+
+
+def test_build_messages_uses_role_prompt_file():
+    payload = ChatRequest(
+        role="boss",
+        step=1,
+        message="hi",
+        state={},
+        facts={},
+        history=[],
+    )
+    messages = build_messages(payload, [])
+    assert "领路总管" in messages[0]["content"]
 
 
 def test_tool_call_then_reply():

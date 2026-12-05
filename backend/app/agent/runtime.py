@@ -85,7 +85,7 @@
   3. 跑：
        cd D:\\知乎黑客松_出海\\04_开发\\backend
        python -m pytest tests/test_runtime.py -q
-     应该是 11 passed；全量 67 passed。
+     应该是 12 passed；全量 103 passed；eval 20/20。
   4. 下一讲：第 4 讲「上下文与记忆」（pending vs confirmed、history 截断）；
      第 5 讲才写 guardrails.py（数字溯源 / 禁语 / 引用）。
 """
@@ -99,7 +99,7 @@ from dataclasses import asdict
 from typing import Any
 from urllib.request import Request, urlopen
 
-from ..config import AGENT_MODE, LLM_API_KEY, LLM_BASE_URL, LLM_MODEL
+from ..config import AGENT_MODE, BASE_DIR, LLM_API_KEY, LLM_BASE_URL, LLM_MODEL
 from ..models import ChatRequest, ChatResponse, Citation
 from .guardrails import check_reply
 from .tools import UPDATE_PROFILE_SCHEMA, ToolResult, update_profile
@@ -161,6 +161,14 @@ ROLE_NAMES = {
     "ops": "运营",
 }
 
+# B 的角色 prompt 放在 backend/agent/prompts/；planner 暂时仍用内置 prompt。
+PROMPT_DIR = BASE_DIR / "backend" / "agent" / "prompts"
+PROMPT_FILES = {
+    "boss": "boss.md",
+    "sales": "sales_growth.md",
+    "ops": "ops.md",
+}
+
 SYSTEM_PROMPT = """你是外贸新手工作台里的{role}。
 要求：
 1. 中文、短句；最多给 3 个下一步动作。
@@ -188,6 +196,20 @@ OFFLINE_REPLY = {
 #
 # 注意截断：facts 2000 字、state 3000 字、历史 10 条、每条 160 字。
 # 不要把整段聊天记录塞进去；历史和状态是两回事。
+def _role_prompt(role: str) -> str:
+    """优先读 B 的角色 prompt 文件；缺失/为空时回退到内置 prompt。"""
+    filename = PROMPT_FILES.get(role)
+    if filename:
+        path = PROMPT_DIR / filename
+        try:
+            text = path.read_text(encoding="utf-8").strip()
+            if text:
+                return text
+        except OSError:
+            pass
+    return SYSTEM_PROMPT.format(role=ROLE_NAMES.get(role, ROLE_NAMES["planner"]))
+
+
 def build_messages(
     payload: ChatRequest,
     citations: list[Citation],
@@ -212,7 +234,7 @@ def build_messages(
     return [
         {
             "role": "system",
-            "content": SYSTEM_PROMPT.format(role=ROLE_NAMES[payload.role]),
+            "content": _role_prompt(payload.role),
         },
         {"role": "user", "content": user_content},
     ]
@@ -272,7 +294,15 @@ def _offline(
     )
 
 
-def _fallback_reply(payload: ChatRequest) -> str:
+def offline_chat(
+    payload: ChatRequest,
+    warning: str = "当前为离线规则模式，未调用模型",
+) -> ChatResponse:
+    """给路由层用的公开降级出口：意外异常也能返回 200 + offline。"""
+    return _offline(payload, warning)
+
+
+def _fallback_reply() -> str:
     """达到最大轮次/超时时的兜底：不装成功，只说按已知信息推进。"""
     return "我先按你已确认的信息推进；还缺的字段我会继续问你。"
 
@@ -662,7 +692,7 @@ def run_chat(
     return _guarded_response(
         payload,
         state,
-        _fallback_reply(payload),
+        _fallback_reply(),
         citations,
         patch,
         warnings,

@@ -66,3 +66,18 @@ def test_chat_passes_citations_to_runtime(monkeypatch):
     citation = captured["citations"][0]
     assert citation.id == "zh-001"
     assert citation.url == "https://www.zhihu.com/question/1"
+
+
+def test_chat_unexpected_error_falls_back_offline(monkeypatch):
+    def boom(*args, **kwargs):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr("app.api.chat.run_chat", boom)
+
+    with TestClient(app) as client:
+        response = client.post("/api/chat", json=_payload())
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["mode"] == "offline"
+    assert data["warnings"]

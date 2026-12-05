@@ -37,7 +37,7 @@ def main() -> int:
     args = parser.parse_args()
 
     if args.mode == "live" and not args.case:
-        parser.error("live 模式请用 --case 指定单条，避免一次跑 11 条烧钱")
+        parser.error("live 模式请用 --case 指定单条，避免一次跑 20 条烧钱")
 
     cases = load_cases()
     if args.case:

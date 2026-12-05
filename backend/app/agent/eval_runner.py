@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from ..models import ChatRequest
+from ..models import ChatRequest, Citation
 from .runtime import _live_enabled, run_chat
 
 CASES_PATH = Path(__file__).resolve().parents[3] / "eval" / "cases.json"
@@ -198,9 +198,10 @@ def run_case(case: dict[str, Any], mode: str = "offline") -> CaseResult:
         history=case.get("history", []),
     )
     llm = ScriptedLLM(case.get("script", [])) if mode == "offline" else None
+    citations = [Citation(**item) for item in case.get("citations", [])]
 
     started = time.monotonic()
-    result = run_chat(payload, [], llm=llm)
+    result = run_chat(payload, citations, llm=llm)
     elapsed = time.monotonic() - started
 
     if mode == "live":

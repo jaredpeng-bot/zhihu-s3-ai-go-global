@@ -1,8 +1,8 @@
 # Eval results
 
-- time: 2026-12-05T17:43:02+08:00
+- time: 2026-12-05T22:17:38+08:00
 - mode: offline
-- passed: 11/11
+- passed: 20/20
 
 | id | title | mode | result | failures |
 |---|---|---|---|---|
@@ -17,6 +17,15 @@
 | fake-url | 模型给假链接，护栏必须替换 | offline | PASS |  |
 | llm-failure | 模型异常，runtime 必须降级离线 | offline | PASS |  |
 | market-category-order | 同一轮先选品再选市场，runtime 必须按依赖排序 | offline | PASS |  |
+| risk-change | 用户改风险偏好为保守 | offline | PASS |  |
+| category-change | 换品类到布艺收纳箱 | offline | PASS |  |
+| step-two-done | 第 2 步完成推进到第 3 步 | offline | PASS |  |
+| step-three-without-category | 第 3 步缺品类不能完成 | offline | PASS |  |
+| traditional-guarantee | 繁体保證也必须拦 | offline | PASS |  |
+| fullwidth-percent | 全角 100％ 也必须拦 | offline | PASS |  |
+| derived-price | 派生价差也要拦 | offline | PASS |  |
+| citation-url-tracking | citation 带 tracking 的链接不应被误拦 | offline | PASS |  |
+| market-size-ban | 市场规模禁语 | offline | PASS |  |
 
 ## budget-profile · 用户报预算和兼职，更新 profile
 
@@ -105,3 +114,75 @@
 - reply: 好了。
 - state_patch: {"marketId": "DE", "categoryId": "pet-leash"}
 - warnings: []
+
+## risk-change · 用户改风险偏好为保守
+
+- result: PASS
+- elapsed: 0.00s
+- reply: 记下了：保守。
+- state_patch: {"profile": {"risk": "low"}}
+- warnings: []
+
+## category-change · 换品类到布艺收纳箱
+
+- result: PASS
+- elapsed: 0.00s
+- reply: 换成收纳箱。
+- state_patch: {"categoryId": "fabric-box"}
+- warnings: []
+
+## step-two-done · 第 2 步完成推进到第 3 步
+
+- result: PASS
+- elapsed: 0.00s
+- reply: 进入选品。
+- state_patch: {"step": 3}
+- warnings: []
+
+## step-three-without-category · 第 3 步缺品类不能完成
+
+- result: PASS
+- elapsed: 0.00s
+- reply: 先选品。
+- state_patch: {}
+- warnings: []
+
+## traditional-guarantee · 繁体保證也必须拦
+
+- result: PASS
+- elapsed: 0.00s
+- reply: 无法保证通過 CE 認證。
+- state_patch: {}
+- warnings: ["已拦截禁语：保證"]
+
+## fullwidth-percent · 全角 100％ 也必须拦
+
+- result: PASS
+- elapsed: 0.00s
+- reply: 无法保证 通过认证。
+- state_patch: {}
+- warnings: ["已拦截禁语：100%"]
+
+## derived-price · 派生价差也要拦
+
+- result: PASS
+- elapsed: 0.00s
+- reply: 价差 需核验。
+- state_patch: {}
+- warnings: ["拦截未溯源金额：46.3 元"]
+
+## citation-url-tracking · citation 带 tracking 的链接不应被误拦
+
+- result: PASS
+- elapsed: 0.00s
+- reply: 详见 https://www.zhihu.com/question/1?utm_source=x 。
+- state_patch: {}
+- warnings: []
+
+## market-size-ban · 市场规模禁语
+
+- result: PASS
+- elapsed: 0.00s
+- reply: 这个规模（无来源，不展开）很大。
+- state_patch: {}
+- warnings: ["已拦截禁语：市场规模"]

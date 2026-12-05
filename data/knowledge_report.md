@@ -1,10 +1,10 @@
 # 知识库证据覆盖报告
 
-生成时间：2026-12-05T15:50:38+08:00
+生成时间：2026-12-05T18:32:02+08:00
 
-- 有效条目：**27**
-- 来源：{'zhihu_search': 16, 'global_search': 11}
-- 等级：{'C': 27}
+- 有效条目：**145**
+- 来源：{'zhihu_search': 68, 'global_search': 77}
+- 等级：{'C': 144, 'B': 1}
 - 等级含义：A=官方机构域名；B=达到公开点赞阈值的社区内容；C=已回源但待人工核验。等级不是内容正确性的保证。
 - 摘要仅做空白清理与长度截断，不改写事实；原始返回位于被 Git 忽略的 `data/raw/`。
 
@@ -12,8 +12,8 @@
 
 | 市场 | 条数 |
 |---|---:|
-| DE | 17 |
-| US | 10 |
+| DE | 99 |
+| US | 46 |
 | VN | 0 |
 | SA | 0 |
 | ID | 0 |
@@ -22,37 +22,37 @@
 
 | 品类 | 条数 |
 |---|---:|
-| pet-leash | 4 |
-| fabric-box | 4 |
-| silicone-mat | 2 |
-| toy-blocks | 2 |
-| earbuds | 3 |
-| perfume | 4 |
-| glass-jar | 2 |
-| furniture | 2 |
-| phone-case | 2 |
-| hand-tools | 2 |
+| pet-leash | 15 |
+| fabric-box | 15 |
+| silicone-mat | 10 |
+| toy-blocks | 24 |
+| earbuds | 16 |
+| perfume | 27 |
+| glass-jar | 9 |
+| furniture | 10 |
+| phone-case | 10 |
+| hand-tools | 9 |
 
 ## 市场 × 品类
 
 | 市场 | 品类 | 条数 |
 |---|---|---:|
-| DE | pet-leash | 2 |
-| DE | fabric-box | 2 |
-| DE | silicone-mat | 0 |
-| DE | toy-blocks | 1 |
-| DE | earbuds | 2 |
-| DE | perfume | 2 |
-| DE | glass-jar | 2 |
-| DE | furniture | 2 |
-| DE | phone-case | 2 |
-| DE | hand-tools | 2 |
-| US | pet-leash | 2 |
-| US | fabric-box | 2 |
-| US | silicone-mat | 2 |
-| US | toy-blocks | 1 |
-| US | earbuds | 1 |
-| US | perfume | 2 |
+| DE | pet-leash | 9 |
+| DE | fabric-box | 10 |
+| DE | silicone-mat | 5 |
+| DE | toy-blocks | 12 |
+| DE | earbuds | 11 |
+| DE | perfume | 14 |
+| DE | glass-jar | 9 |
+| DE | furniture | 10 |
+| DE | phone-case | 10 |
+| DE | hand-tools | 9 |
+| US | pet-leash | 6 |
+| US | fabric-box | 5 |
+| US | silicone-mat | 5 |
+| US | toy-blocks | 12 |
+| US | earbuds | 5 |
+| US | perfume | 13 |
 | US | glass-jar | 0 |
 | US | furniture | 0 |
 | US | phone-case | 0 |
@@ -90,9 +90,19 @@
 
 ## 缺口与失败
 
-- 无证据组合：DE/silicone-mat, US/glass-jar, US/furniture, US/phone-case, US/hand-tools, VN/pet-leash, VN/fabric-box, VN/silicone-mat, VN/toy-blocks, VN/earbuds, VN/perfume, VN/glass-jar, VN/furniture, VN/phone-case, VN/hand-tools, SA/pet-leash, SA/fabric-box, SA/silicone-mat, SA/toy-blocks, SA/earbuds, SA/perfume, SA/glass-jar, SA/furniture, SA/phone-case, SA/hand-tools, ID/pet-leash, ID/fabric-box, ID/silicone-mat, ID/toy-blocks, ID/earbuds, ID/perfume, ID/glass-jar, ID/furniture, ID/phone-case, ID/hand-tools
+- 无证据组合：US/glass-jar, US/furniture, US/phone-case, US/hand-tools, VN/pet-leash, VN/fabric-box, VN/silicone-mat, VN/toy-blocks, VN/earbuds, VN/perfume, VN/glass-jar, VN/furniture, VN/phone-case, VN/hand-tools, SA/pet-leash, SA/fabric-box, SA/silicone-mat, SA/toy-blocks, SA/earbuds, SA/perfume, SA/glass-jar, SA/furniture, SA/phone-case, SA/hand-tools, ID/pet-leash, ID/fabric-box, ID/silicone-mat, ID/toy-blocks, ID/earbuds, ID/perfume, ID/glass-jar, ID/furniture, ID/phone-case, ID/hand-tools
 - 采集中断：rate/quota limit: quota exceeded
 - 清理来源类型不匹配：web-0002、web-0014（全网搜索返回知乎 URL）
 - 清理坏链接：web-0001 TLS certificate hostname mismatch https://shenzhen01136945.11467.com/news/12058094.asp
 - 清理坏链接：web-0004 DNS resolution failed https://chinatinyfinds.com/toy/transporting-wooden-building-blocks-from-china-to-germany-safety-and-documentation
 - 清理坏链接：web-0012 HTTP 404 https://www.eurofins.com/textile-leather/articles/mastering-us-cpsia-certification-for-children-s-products-a-compliance-manager-s-guide
+- 重放复核清理：HTTP 404 https://www.eurofins.com/toys-hardlines/resources/articles/exploring-food-contact-materials-migration-testing-for-kitchenware
+- 重放复核清理：TLS validation failed https://www.accio.com/plp/resin-curing-mat
+- 重放复核清理：DNS resolution failed https://cn.cblueasia.com/xingyexinwen/1408.html
+- 重放复核清理：TLS certificate hostname mismatch https://shenzhen0669086.11467.com/news/7556575.asp
+- 重放复核清理：TLS certificate hostname mismatch https://220500888.b2b.11467.com/product/45463962.asp
+- 重放复核清理：TLS certificate hostname mismatch https://95875761.b2b.11467.com/product/10048538.asp
+- 重放复核清理：HTTP 404 https://www.jjrlab.com/news/tiny-toys-bus-pass-astm-f963.html
+- 正式库链接复核：145 条，0 个确定坏链接，75 个访问受限或超时警告；403/429/超时不作为坏链接删除。
+- 重放跳过 017_zhihu_b2346031a4_a0.json：quota exceeded
+- 离线重放新增 118 条；处理统计：{"manifest": 17, "files": 16, "seen": 240, "invalid": 61, "duplicate": 49, "rejected_link": 12, "unmapped": 0, "invalid_manifest": 0, "invalid_cache": 1}

@@ -1,0 +1,212 @@
+/* Readable compact typography, with accessible secondary contrast. */
+.expand-sidebar {
+  align-self: center;
+  margin: -8px 0 12px;
+}
+.stage-qualified {
+  color: #16865c;
+}
+.stage-contacted {
+  color: #3458d4;
+}
+.stage-negotiating {
+  color: #8b5f24;
+}
+.stage-new,
+.stage-archived {
+  color: #667085;
+}
+.page-heading p,
+.section-intro p,
+.market-summary p,
+.market-bottom p,
+.outreach-surface > p,
+.outreach-columns p,
+.settings-section > p {
+  color: #667085;
+  font-size: 12px;
+}
+.page-eyebrow,
+.breadcrumb > span,
+.nav-section-label,
+.workspace-trigger small,
+.sidebar-user small {
+  color: #667085;
+}
+.nav-link {
+  font-size: 12px;
+}
+.page-heading h1 {
+  font-size: 24px;
+}
+.data-notice {
+  font-size: 10px;
+  color: #667085;
+}
+.data-notice button {
+  color: #3458d4;
+  font-size: 10px;
+}
+.view-tabs > button {
+  font-size: 12px;
+  color: #667085;
+}
+.view-tabs > button.active {
+  color: #3458d4;
+}
+.table-search input {
+  font-size: 12px;
+}
+.business-table {
+  font-size: 12px;
+}
+.business-table th {
+  font-size: 11px;
+  color: #667085;
+}
+.record-name {
+  font-size: 12px;
+  color: #101828;
+}
+.company-cell small {
+  font-size: 10px;
+  color: #667085;
+}
+.country-cell,
+.contact-cell {
+  font-size: 11px;
+  color: #475467;
+}
+.score-cell {
+  font-size: 11px;
+  color: #667085;
+}
+.inline-stage {
+  font-size: 10px;
+}
+.table-footer {
+  font-size: 10px;
+  color: #667085;
+}
+.table-footer > div {
+  font-size: 10px;
+}
+.table-search input::placeholder {
+  color: #667085;
+}
+.view-tabs button > span {
+  color: #667085;
+}
+.copilot-greeting p,
+.insight p {
+  font-size: 11px;
+  color: #667085;
+}
+.insight b {
+  font-size: 12px;
+  color: #475467;
+}
+.insight button {
+  font-size: 10px;
+  color: #3458d4;
+}
+.copilot-actions button {
+  font-size: 11px;
+  color: #667085;
+}
+.context-label,
+.copilot-session,
+.insight-heading {
+  font-size: 10px;
+  color: #667085;
+}
+.context-record b {
+  font-size: 11px;
+  color: #475467;
+}
+.context-record small {
+  font-size: 10px;
+  color: #667085;
+}
+.copilot-source {
+  font-size: 10px;
+  color: #667085;
+}
+.copilot-source small {
+  font-size: 9px;
+  color: #667085;
+}
+.compose-box textarea {
+  font-size: 12px;
+}
+.compose-box textarea::placeholder {
+  color: #667085;
+}
+.copilot-compose > small,
+.compose-box > div > span {
+  font-size: 9px;
+  color: #667085;
+}
+.tiny-label {
+  font-size: 9px;
+  color: #667085;
+}
+.data-footnote,
+.workspace-footer {
+  font-size: 10px;
+  color: #667085;
+}
+.activity b {
+  font-size: 11px;
+  color: #475467;
+}
+.activity p {
+  font-size: 11px;
+  color: #667085;
+}
+.activity small {
+  font-size: 10px;
+  color: #667085;
+}
+.record-properties dt,
+.record-properties dd {
+  font-size: 12px;
+}
+.record-properties dt {
+  color: #667085;
+}
+.stage {
+  font-size: 11px;
+}
+.cell-sub,
+.toolbar-caption {
+  font-size: 10px;
+  color: #667085;
+}
+.empty-state p {
+  color: #667085;
+}
+.customer-form > p {
+  font-size: 12px;
+  color: #667085;
+}
+@media (max-width: 767px) {
+  .page-heading p {
+    font-size: 11px;
+  }
+  .view-tabs > button {
+    font-size: 11px;
+  }
+  .data-notice {
+    font-size: 9px;
+  }
+  .table-footer {
+    font-size: 9px;
+  }
+  .workspace-footer {
+    font-size: 9px;
+  }
+  .page-heading-actions .button {
+    font-size: 11px;
+  }
+}

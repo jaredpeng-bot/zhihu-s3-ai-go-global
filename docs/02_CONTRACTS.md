@@ -1,6 +1,6 @@
 # 02 · 接口契约（2026-12-04 当前版）
 
-> 版本：2.0.0 · 取代 2026-11-29 的 12 接口版本（`/api/diagnose`、`/api/funnel`、`/api/agent/run` SSE 等已作废）。
+> 版本：2.1.0 · 取代 2026-11-29 的 12 接口版本（`/api/diagnose`、`/api/funnel`、`/api/agent/run` SSE 等已作废）。
 > 任何字段变更先改本文件，A 批准后版本号 +0.1，并运行 `python scripts/export_openapi.py`。
 > 前端只依赖本文件；B/C 不得自行加字段。
 
@@ -64,6 +64,15 @@
 - 没有来源的数字不得写进 `facts`；前端已算好的数字放 `facts`，模型只引用不改写。
 
 ---
+
+### 2.1 workspace 扩展（2026-12-05）
+
+由项目负责人确认增加可选字段 `workspace`（JSON object），保存现有单文件前端的完整界面状态，包括供应商、订单、确认记录和本地对话。旧项目缺少此字段时，前端从档案、市场、品类和步骤恢复。
+
+- 仅 ProjectStore 读写此字段，沿用现有 projects 端点；服务端继续把 state 当 JSON 保存。
+- `workspace.version` 是前端本地格式版本，与项目乐观锁版本无关；乐观锁仍使用响应中的 `version` 和请求中的 `base_version`。
+- 不向 /api/chat 发送 workspace；角色 state_patch 白名单不包含 workspace。
+- workspace 内的示例标记和事实来源必须保留；其中的记录不等同于已核验事实。
 
 ## 3. 健康检查
 
@@ -320,5 +329,6 @@ https://openapi.zhihu.com/authorize?redirect_uri={urlencode(REDIRECT_URI)}&app_i
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
+| 2.1.0 | 2026-12-05 | 经负责人确认增加可选 workspace，完整保存前端进度；端点和 Agent 白名单不变 |
 | 2.0.0 | 2026-12-04 | 重写：`/api/chat`、`/api/knowledge`、`/api/projects/*`、`/api/auth/zhihu/*`；ProjectState、项目码、OAuth 协议缺口 |
 | 1.0.0 | 2026-11-29 | 旧版：17 实体、12 接口、SSE；已作废 |

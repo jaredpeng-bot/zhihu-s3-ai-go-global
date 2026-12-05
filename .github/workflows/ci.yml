@@ -3,7 +3,7 @@ name: ci
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, develop, test]
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -43,6 +43,22 @@ jobs:
       - name: Test
         working-directory: backend
         run: python -m pytest -q
+      - name: Data and deployment script unit tests
+        run: >-
+          python -m unittest
+          scripts/test_ingest_zhihu.py
+          scripts/test_check_evidence.py
+          scripts/test_smoke_demo.py
+          -q
+      - name: Data and deployment script lint
+        run: >-
+          python -m ruff check
+          scripts/ingest_zhihu.py
+          scripts/check_evidence.py
+          scripts/smoke_demo.py
+          scripts/test_ingest_zhihu.py
+          scripts/test_check_evidence.py
+          scripts/test_smoke_demo.py
       - name: Knowledge evidence
         run: python scripts/check_evidence.py --min-items 0
 
@@ -68,3 +84,10 @@ jobs:
             exit 1
           fi
           echo "contract artifacts in sync"
+
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build deployment image
+        run: docker build -f deploy/Dockerfile -t zhihu-s3-ai-go-global:ci .

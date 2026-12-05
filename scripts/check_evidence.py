@@ -22,7 +22,13 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
-from ingest_zhihu import CATEGORIES, MARKETS, OFFICIAL_DOMAINS, canonical_url, host_matches
+from ingest_zhihu import (
+    CATEGORIES,
+    MARKETS,
+    OFFICIAL_DOMAINS,
+    canonical_url,
+    host_matches,
+)
 
 GRADES = {"A", "B", "C"}
 REQUIRED = (

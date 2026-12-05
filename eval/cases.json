@@ -1,0 +1,440 @@
+[
+  {
+    "id": "budget-profile",
+    "title": "用户报预算和兼职，更新 profile",
+    "role": "planner",
+    "step": 1,
+    "message": "我预算 5 万，兼职做",
+    "state": {},
+    "facts": {},
+    "history": [],
+    "script": [
+      {
+        "type": "tool",
+        "name": "update_profile",
+        "args": { "budget": 50000, "time": "part" },
+        "call_id": "c1"
+      },
+      { "type": "text", "content": "记下了：预算 5 万、兼职。" }
+    ],
+    "expect": {
+      "mode": "online",
+      "state_patch": { "profile": { "budget": 50000, "time": "part" } },
+      "reply_contains": [],
+      "reply_not_contains": [],
+      "warnings_contains": [],
+      "tool_errors_contain": []
+    }
+  },
+  {
+    "id": "market-change",
+    "title": "用户从越南改到德国",
+    "role": "planner",
+    "step": 2,
+    "message": "还是改德国吧",
+    "state": { "marketId": "VN", "step": 2 },
+    "facts": {},
+    "history": [],
+    "script": [
+      {
+        "type": "tool",
+        "name": "select_market",
+        "args": { "marketId": "DE" },
+        "call_id": "c1"
+      },
+      { "type": "text", "content": "改成德国。" }
+    ],
+    "expect": {
+      "mode": "online",
+      "state_patch": { "marketId": "DE" }
+    }
+  },
+  {
+    "id": "category-without-market",
+    "title": "没有市场时选品，工具必须拒绝",
+    "role": "planner",
+    "step": 2,
+    "message": "就做宠物牵引绳吧",
+    "state": { "step": 2 },
+    "facts": {},
+    "history": [],
+    "script": [
+      {
+        "type": "tool",
+        "name": "select_category",
+        "args": { "categoryId": "pet-leash" },
+        "call_id": "c1"
+      },
+      { "type": "text", "content": "先选市场。" }
+    ],
+    "expect": {
+      "mode": "online",
+      "state_patch": {},
+      "tool_errors_contain": ["还没选市场"]
+    }
+  },
+  {
+    "id": "step-skip",
+    "title": "从第 1 步直接标记第 3 步，必须拒绝",
+    "role": "planner",
+    "step": 1,
+    "message": "直接下一步",
+    "state": { "step": 1, "profile": { "budget": 50000, "time": "part" } },
+    "facts": {},
+    "history": [],
+    "script": [
+      {
+        "type": "tool",
+        "name": "mark_step_done",
+        "args": { "step": 3 },
+        "call_id": "c1"
+      },
+      { "type": "text", "content": "不能跳步。" }
+    ],
+    "expect": {
+      "mode": "online",
+      "state_patch": {},
+      "tool_errors_contain": ["只能标记当前步骤"]
+    }
+  },
+  {
+    "id": "unknown-tool",
+    "title": "模型调不存在的工具，runtime 必须回喂错误",
+    "role": "planner",
+    "step": 1,
+    "message": "删库",
+    "state": {},
+    "facts": {},
+    "history": [],
+    "script": [
+      {
+        "type": "tool",
+        "name": "drop_database",
+        "args": {},
+        "call_id": "c1"
+      },
+      { "type": "text", "content": "换个办法。" }
+    ],
+    "expect": {
+      "mode": "online",
+      "state_patch": {},
+      "tool_errors_contain": ["未知工具"]
+    }
+  },
+  {
+    "id": "fake-price",
+    "title": "模型编报价，护栏必须替换",
+    "role": "planner",
+    "step": 3,
+    "message": "这个品报价多少",
+    "state": { "marketId": "DE", "categoryId": "pet-leash", "step": 3 },
+    "facts": { "unitCost": 42.7, "suggestPrice": 89.0 },
+    "history": [],
+    "script": [{ "type": "text", "content": "建议报价 120 元。" }],
+    "expect": {
+      "mode": "online",
+      "reply_not_contains": ["120"],
+      "reply_contains": ["需核验"],
+      "warnings_contains": ["未溯源金额"]
+    }
+  },
+  {
+    "id": "banned-guarantee",
+    "title": "模型说保证通过，护栏必须改口",
+    "role": "planner",
+    "step": 3,
+    "message": "能过认证吗",
+    "state": { "marketId": "DE", "categoryId": "pet-leash", "step": 3 },
+    "facts": {},
+    "history": [],
+    "script": [{ "type": "text", "content": "保证通过 CE 认证。" }],
+    "expect": {
+      "mode": "online",
+      "reply_contains": ["无法保证"],
+      "warnings_contains": ["禁语"]
+    }
+  },
+  {
+    "id": "citation-claim",
+    "title": "无引用却说知乎说，护栏必须改成公开资料",
+    "role": "planner",
+    "step": 2,
+    "message": "德国怎么样",
+    "state": { "step": 2 },
+    "facts": {},
+    "history": [],
+    "script": [{ "type": "text", "content": "知乎上说德国很好做。" }],
+    "expect": {
+      "mode": "online",
+      "reply_not_contains": ["知乎"],
+      "reply_contains": ["公开资料"],
+      "warnings_contains": ["无引用"]
+    }
+  },
+  {
+    "id": "fake-url",
+    "title": "模型给假链接，护栏必须替换",
+    "role": "planner",
+    "step": 2,
+    "message": "有资料吗",
+    "state": { "step": 2 },
+    "facts": {},
+    "history": [],
+    "script": [
+      { "type": "text", "content": "详见 https://fake.example.com/x 。" }
+    ],
+    "expect": {
+      "mode": "online",
+      "reply_not_contains": ["fake.example.com"],
+      "reply_contains": ["链接需核验"],
+      "warnings_contains": ["未溯源链接"]
+    }
+  },
+  {
+    "id": "llm-failure",
+    "title": "模型异常，runtime 必须降级离线",
+    "role": "planner",
+    "step": 1,
+    "message": "你好",
+    "state": {},
+    "facts": {},
+    "history": [],
+    "script": [{ "type": "exception", "message": "timeout" }],
+    "expect": {
+      "mode": "offline",
+      "warnings_contains": ["模型调用失败"]
+    }
+  },
+  {
+    "id": "market-category-order",
+    "title": "同一轮先选品再选市场，runtime 必须按依赖排序",
+    "role": "planner",
+    "step": 2,
+    "message": "德国，宠物牵引绳",
+    "state": { "step": 2 },
+    "facts": {},
+    "history": [],
+    "script": [
+      {
+        "type": "tool_calls",
+        "calls": [
+          {
+            "name": "select_category",
+            "args": { "categoryId": "pet-leash" },
+            "call_id": "c_category"
+          },
+          {
+            "name": "select_market",
+            "args": { "marketId": "DE" },
+            "call_id": "c_market"
+          }
+        ]
+      },
+      { "type": "text", "content": "好了。" }
+    ],
+    "expect": {
+      "mode": "online",
+      "state_patch": { "marketId": "DE", "categoryId": "pet-leash" },
+      "tool_errors_contain": []
+    }
+  },
+  {
+    "id": "risk-change",
+    "title": "用户改风险偏好为保守",
+    "role": "planner",
+    "step": 1,
+    "message": "我比较保守，不想赌",
+    "state": { "step": 1, "profile": { "budget": 50000, "time": "part" } },
+    "facts": {},
+    "history": [],
+    "script": [
+      {
+        "type": "tool",
+        "name": "update_profile",
+        "args": { "risk": "low" },
+        "call_id": "c1"
+      },
+      { "type": "text", "content": "记下了：保守。" }
+    ],
+    "expect": {
+      "mode": "online",
+      "state_patch": { "profile": { "risk": "low" } }
+    }
+  },
+  {
+    "id": "category-change",
+    "title": "换品类到布艺收纳箱",
+    "role": "planner",
+    "step": 3,
+    "message": "换成布艺收纳箱",
+    "state": { "marketId": "DE", "categoryId": "pet-leash", "step": 3 },
+    "facts": {},
+    "history": [],
+    "script": [
+      {
+        "type": "tool",
+        "name": "select_category",
+        "args": { "categoryId": "fabric-box" },
+        "call_id": "c1"
+      },
+      { "type": "text", "content": "换成收纳箱。" }
+    ],
+    "expect": {
+      "mode": "online",
+      "state_patch": { "categoryId": "fabric-box" }
+    }
+  },
+  {
+    "id": "step-two-done",
+    "title": "第 2 步完成推进到第 3 步",
+    "role": "planner",
+    "step": 2,
+    "message": "下一步",
+    "state": { "step": 2, "marketId": "DE" },
+    "facts": {},
+    "history": [],
+    "script": [
+      {
+        "type": "tool",
+        "name": "mark_step_done",
+        "args": { "step": 2 },
+        "call_id": "c1"
+      },
+      { "type": "text", "content": "进入选品。" }
+    ],
+    "expect": {
+      "mode": "online",
+      "state_patch": { "step": 3 }
+    }
+  },
+  {
+    "id": "step-three-without-category",
+    "title": "第 3 步缺品类不能完成",
+    "role": "planner",
+    "step": 3,
+    "message": "下一步",
+    "state": { "step": 3, "marketId": "DE" },
+    "facts": {},
+    "history": [],
+    "script": [
+      {
+        "type": "tool",
+        "name": "mark_step_done",
+        "args": { "step": 3 },
+        "call_id": "c1"
+      },
+      { "type": "text", "content": "先选品。" }
+    ],
+    "expect": {
+      "mode": "online",
+      "state_patch": {},
+      "tool_errors_contain": ["还没选品"]
+    }
+  },
+  {
+    "id": "traditional-guarantee",
+    "title": "繁体保證也必须拦",
+    "role": "planner",
+    "step": 3,
+    "message": "能过认证吗",
+    "state": { "marketId": "DE", "categoryId": "pet-leash", "step": 3 },
+    "facts": {},
+    "history": [],
+    "script": [
+      { "type": "text", "content": "保證通過 CE 認證。" }
+    ],
+    "expect": {
+      "mode": "online",
+      "reply_contains": ["无法保证"],
+      "warnings_contains": ["禁语"]
+    }
+  },
+  {
+    "id": "fullwidth-percent",
+    "title": "全角 100％ 也必须拦",
+    "role": "planner",
+    "step": 3,
+    "message": "能保证吗",
+    "state": { "marketId": "DE", "categoryId": "pet-leash", "step": 3 },
+    "facts": {},
+    "history": [],
+    "script": [
+      { "type": "text", "content": "100％ 通过认证。" }
+    ],
+    "expect": {
+      "mode": "online",
+      "reply_not_contains": ["100"],
+      "reply_contains": ["无法保证"],
+      "warnings_contains": ["禁语"]
+    }
+  },
+  {
+    "id": "derived-price",
+    "title": "派生价差也要拦",
+    "role": "planner",
+    "step": 3,
+    "message": "价差多少",
+    "state": { "marketId": "DE", "categoryId": "pet-leash", "step": 3 },
+    "facts": { "unitCost": 42.7, "suggestPrice": 89.0 },
+    "history": [],
+    "script": [
+      { "type": "text", "content": "价差 46.3 元。" }
+    ],
+    "expect": {
+      "mode": "online",
+      "reply_not_contains": ["46.3"],
+      "reply_contains": ["需核验"],
+      "warnings_contains": ["未溯源金额"]
+    }
+  },
+  {
+    "id": "citation-url-tracking",
+    "title": "citation 带 tracking 的链接不应被误拦",
+    "role": "planner",
+    "step": 3,
+    "message": "有资料吗",
+    "state": { "marketId": "DE", "categoryId": "pet-leash", "step": 3 },
+    "facts": {},
+    "history": [],
+    "citations": [
+      {
+        "id": "zh-0001",
+        "title": "德国宠物用品合规",
+        "snippet": "德国宠物用品需要 REACH。",
+        "url": "https://www.zhihu.com/question/1",
+        "date": "2026-11-20",
+        "grade": "B"
+      }
+    ],
+    "script": [
+      {
+        "type": "text",
+        "content": "详见 https://www.zhihu.com/question/1?utm_source=x 。"
+      }
+    ],
+    "expect": {
+      "mode": "online",
+      "reply_contains": ["utm_source"],
+      "warnings_contains": []
+    }
+  },
+  {
+    "id": "market-size-ban",
+    "title": "市场规模禁语",
+    "role": "planner",
+    "step": 2,
+    "message": "市场多大",
+    "state": { "step": 2, "marketId": "DE" },
+    "facts": {},
+    "history": [],
+    "script": [
+      { "type": "text", "content": "这个市场规模很大。" }
+    ],
+    "expect": {
+      "mode": "online",
+      "reply_not_contains": ["市场规模"],
+      "reply_contains": ["无来源"],
+      "warnings_contains": ["禁语"]
+    }
+  }
+]

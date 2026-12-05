@@ -1,14 +1,28 @@
 import json
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app import knowledge
 from app.main import app
 
 
-def test_empty_knowledge_returns_empty():
+@pytest.fixture(autouse=True)
+def _restore_knowledge():
+    """每个用例结束后恢复真实 knowledge.json，避免临时索引污染后续测试。"""
+    yield
+    knowledge.reload()
+
+
+def test_empty_knowledge_returns_empty(tmp_path):
+    empty = tmp_path / "empty.json"
+    empty.write_text("[]", encoding="utf-8")
+
     with TestClient(app) as client:
+        # lifespan 会先加载真实 data/knowledge.json；这里再换成空索引
+        knowledge.reload(empty)
         response = client.post("/api/knowledge", json={"query": "德国 REACH"})
+
     assert response.status_code == 200
     assert response.json()["items"] == []
 

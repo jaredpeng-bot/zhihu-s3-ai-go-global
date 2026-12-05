@@ -71,6 +71,65 @@ curl -b cookies.txt -X POST http://localhost:8080/api/projects/resume \
 - 防火墙仅开放必要端口；不要直接把 8080 暴露为公网明文服务。
 - 域名 DNS、HTTPS 证书和持久卷均需要实际验证，本仓库不虚构公网地址。
 
+## OAuth 配置与候选分支部署
+
+真实 App Key 不写入命令行、仓库或部署日志。服务器已有 `.env` 时，用隐藏输入更新，保留 LLM 等其他配置：
+
+```bash
+cd /opt/zhihu-s3-ai-go-global
+read -r -p "Zhihu App ID: " ZHIHU_ID
+read -r -s -p "Zhihu App Key: " ZHIHU_KEY; echo
+export ZHIHU_ID ZHIHU_KEY
+python3 - <<'PY'
+import os
+from pathlib import Path
+
+path = Path('.env')
+values = {
+    'APP_BASE_URL': 'https://8.218.246.250.sslip.io',
+    'ZHIHU_OAUTH_APP_ID': os.environ['ZHIHU_ID'],
+    'ZHIHU_OAUTH_APP_KEY': os.environ['ZHIHU_KEY'],
+    'ZHIHU_OAUTH_REDIRECT_URI': 'https://8.218.246.250.sslip.io/api/auth/zhihu/callback',
+}
+lines = path.read_text(encoding='utf-8').splitlines() if path.exists() else []
+seen = set()
+output = []
+for line in lines:
+    key = line.split('=', 1)[0].strip() if '=' in line and not line.lstrip().startswith('#') else ''
+    if key in values:
+        line = f'{key}={values[key]}'
+        seen.add(key)
+    output.append(line)
+for key, value in values.items():
+    if key not in seen:
+        output.append(f'{key}={value}')
+path.write_text('\n'.join(output) + '\n', encoding='utf-8')
+PY
+unset ZHIHU_ID ZHIHU_KEY
+chmod 600 .env
+```
+
+部署评审中的候选分支，不直接切换 `main/test`：
+
+```bash
+git fetch origin feat/sherlock-oauth-persistence
+git switch feat/sherlock-oauth-persistence 2>/dev/null || \
+  git switch -c feat/sherlock-oauth-persistence --track origin/feat/sherlock-oauth-persistence
+git pull --ff-only
+git log -1 --oneline
+docker compose --env-file .env -f deploy/docker-compose.yml up --build -d
+docker compose --env-file .env -f deploy/docker-compose.yml ps
+curl -fsS http://127.0.0.1:8080/api/health
+```
+
+赛事后台回调必须逐字符登记为：
+
+```text
+https://8.218.246.250.sslip.io/api/auth/zhihu/callback
+```
+
+验证 start 时不要把 Cookie 值复制进报告：响应应为 302，Location 指向知乎，实际响应含 `oauth_tx` 的 `Secure + HttpOnly + SameSite=Lax` Cookie。真实 callback、confirm 和 logout 必须由浏览器授权流程另行验收。
+
 ## 公网部署后验收
 
 ```bash

@@ -10,13 +10,15 @@ import itertools
 import json
 import math
 import re
+from collections import Counter
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 from .config import KNOWLEDGE_PATH
 
 _ALNUM = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9._-]+")
-_CJK = re.compile(r"[一-鿿]")
+_CJK = re.compile(r"[一-鿿]+")
 
 _DOCS: list[dict[str, Any]] = []
 _DF: dict[str, int] = {}
@@ -26,8 +28,8 @@ _AVGDL: float = 0.0
 def _tokens(text: str) -> list[str]:
     lowered = (text or "").lower()
     out = _ALNUM.findall(lowered)
-    chars = _CJK.findall(lowered)
-    out.extend("".join(pair) for pair in itertools.pairwise(chars))
+    for word in _CJK.findall(lowered):
+        out.extend("".join(pair) for pair in itertools.pairwise(word))
     return out
 
 
@@ -47,17 +49,29 @@ def reload(path: Path | str | None = None) -> int:
     if not target.exists():
         _DOCS, _DF, _AVGDL = [], {}, 0.0
         return 0
-    raw = json.loads(target.read_text(encoding="utf-8"))
+    try:
+        raw = json.loads(target.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        _DOCS, _DF, _AVGDL = [], {}, 0.0
+        return 0
     docs: list[dict[str, Any]] = []
     for row in raw if isinstance(raw, list) else []:
         if not isinstance(row, dict):
             continue
-        if not row.get("id") or not row.get("title") or not row.get("url"):
+        if not row.get("id") or not str(row.get("title") or "").strip():
+            continue
+        try:
+            url = urlparse(str(row.get("url") or ""))
+            valid_url = url.scheme in {"https", "http"} and bool(url.hostname)
+        except ValueError:
+            valid_url = False
+        if not valid_url:
             continue
         normalized = dict(row)
         normalized["marketId"] = row.get("marketId") or row.get("market") or ""
         normalized["categoryId"] = row.get("categoryId") or row.get("category") or ""
         normalized["_tokens"] = _tokens(_doc_text(normalized))
+        normalized["_tf"] = Counter(normalized["_tokens"])
         docs.append(normalized)
     df: dict[str, int] = {}
     total = 0
@@ -82,7 +96,7 @@ def search(
     top_k: int = 3,
 ) -> list[dict[str, Any]]:
     tokens = _tokens(query)
-    if not tokens or not _DOCS:
+    if not tokens or not _DOCS or top_k <= 0:
         return []
     candidates = _DOCS
     if market_id:
@@ -93,12 +107,11 @@ def search(
         return []
 
     k1, b = 1.5, 0.75
-    n = len(candidates)
+    # DF and average length are global, so N must use that same corpus.
+    n = len(_DOCS)
     scored: list[tuple[float, dict[str, Any]]] = []
     for doc in candidates:
-        tf: dict[str, int] = {}
-        for token in doc["_tokens"]:
-            tf[token] = tf.get(token, 0) + 1
+        tf = doc["_tf"]
         dl = len(doc["_tokens"]) or 1
         score = 0.0
         for token in set(tokens):
@@ -114,7 +127,7 @@ def search(
 
     scored.sort(key=lambda pair: pair[0], reverse=True)
     results: list[dict[str, Any]] = []
-    for score, doc in scored[: max(1, min(top_k, 20))]:
+    for score, doc in scored[:min(top_k, 20)]:
         results.append(
             {
                 "id": doc["id"],

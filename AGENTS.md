@@ -1,4 +1,4 @@
-# AGENTS.md · AI 协作契约（2026-12-04 当前版）
+# AGENTS.md · AI 协作契约（2026-12-06 当前版）
 
 > 本文件是所有 AI（Claude Code、Codex、Cursor、Kimi）在本仓库工作的总规则。
 > 与旧文档冲突时：产品口径看 `../00_项目总览.html` / `../02_产品架构.html`；工程口径看 `docs/08_开工与分工流程_20261204.html` 与 `docs/02_CONTRACTS.md`。
@@ -8,16 +8,16 @@
 
 - 项目：知乎黑客松 S3「AI × 出海」· 面向 B2B 外贸新手的角色化 AI 团队工作台。
 - 工作目录：`D:\知乎黑客松_出海\04_开发`。
-- **当前栈**：单文件 HTML 前端（`prototype/index_v5.html`）+ FastAPI 薄后端 + SQLite（项目/会话）+ JSON 知识库（BM25，不用向量库）。
-- **不是 React**：不要创建 `frontend/`、不要搭 Vite/TS/antd，不要按旧「七屏」重构。
-- 关键时间：12/4 23:59 内部冻结；12/5 10:00–12/7 10:00 提交窗口。
+- **当前栈**：React 19 + Vite + TypeScript（`frontend/`）构建成自包含 `prototype/index_v5.html`；FastAPI 薄后端 + SQLite（项目/会话）+ JSON 知识库（BM25，不用向量库）。
+- **React 是正式前端**：源码在 `frontend/`，`prototype/index_v5.html` 是 `npm run build` 产物，不要手改；`prototype/legacy-engine.html` 只做兼容，不再新增页面。
+- 关键时间：12/5 10:00–12/7 10:00 提交窗口；12/6 迭代。
 
 ## 2. 目录所有权（只改自己的）
 
 | 路径 | Owner | 说明 |
 |---|---|---|
 | `backend/app/api/chat.py`、`agent/`、`core/`、`main.py`、`config.py`、`models.py`、chat 相关 tests、`scripts/{init_db,export_openapi}.py`、`docs/02_CONTRACTS.md`、`.github/` | A | 契约、chat/Agent、集成、提交 |
-| `prototype/index_v5.html`、`backend/app/rag/`、`backend/app/knowledge.py`、`backend/app/api/knowledge_api.py`、`backend/agent/prompts/boss.md`、`sales_growth.md`、`ops.md` | B | 前端、ProjectStore、RAG、角色 prompt、视频 |
+| `frontend/`、`prototype/legacy-engine.html`、生成的 `prototype/index_v5.html`、`backend/app/rag/`、`backend/app/knowledge.py`、`backend/app/api/knowledge_api.py`、`backend/agent/prompts/*.md` | B | React 前端、构建产物、RAG、角色 prompt、视频 |
 | `backend/app/api/projects.py`、`auth.py`、`db.py`、`data/`、`deploy/`、`eval/`、`docs/submission/`、`scripts/check_evidence.py` | C | 项目/OAuth 后端、持久化、部署、数据、评测、提交材料 |
 
 **一个文件同一时间只有一个写者，人和 AI 都算。** 需要改别人目录，先发请求，不直接动手。
@@ -70,14 +70,15 @@
 遇到以下任一，停下来问人，不许自己决定：
 
 1. 需要改契约字段或新增端点。
-2. 需要加新依赖/新服务（Redis、MySQL、向量库、Node 服务）。
+2. 需要加新的后端服务/数据库/向量库；前端 Node/Vite 构建已批准，不算新增。
 3. 需要改别人目录。
 4. 数据缺来源或数值对不上。
 5. 验收用例本身有歧义。
 
 ### 5.4 禁止清单
 
-- 禁止创建 React/Vite/`frontend/` 或按旧七屏重构。
+- 禁止新建第二套前端；React 源码在 `frontend/`，`prototype/index_v5.html` 是构建产物，不要手改。
+- 禁止在 legacy engine 里新增页面；兼容修复可以，新页面在 React 里做。
 - 禁止模型生成 `Market` / `Category` 的数值字段。
 - 禁止把示例数据写成真实数据；禁止编知乎 URL/日期/引用。
 - 禁止 UI 出现「预测/保证/稳赚/市场规模/增长率」。

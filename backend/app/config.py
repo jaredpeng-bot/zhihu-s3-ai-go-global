@@ -43,4 +43,4 @@ PROJECT_COOKIE = "project_id"
 SESSION_COOKIE = "session_id"
 OAUTH_TX_COOKIE = "oauth_tx"
 
-APP_VERSION = "2026-12-04"
+APP_VERSION = "2026-12-06"

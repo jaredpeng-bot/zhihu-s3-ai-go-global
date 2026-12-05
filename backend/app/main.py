@@ -9,13 +9,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 
 from . import knowledge
+from .agent.runtime import live_enabled
 from .api import auth, chat, knowledge_api, projects
 from .config import (
-    AGENT_MODE,
     APP_BASE_URL,
     APP_VERSION,
     DB_PATH,
-    LLM_API_KEY,
     PROTOTYPE_PATH,
 )
 from .db import db_session, init_db, now_iso
@@ -53,10 +52,12 @@ def health():
             conn.execute("SELECT 1").fetchone()
     except Exception:  # noqa: BLE001 - health endpoint must never raise
         db_status = "error"
+    configured = live_enabled()
     return {
         "ok": db_status == "ok",
         "version": APP_VERSION,
-        "llm": "online" if AGENT_MODE == "live" and LLM_API_KEY else "offline",
+        "llm": "online" if configured else "offline",
+        "llm_configured": configured,
         "knowledge_items": knowledge.item_count(),
         "db": db_status,
         "time": now_iso(),

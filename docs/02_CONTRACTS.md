@@ -1,6 +1,6 @@
-# 02 · 接口契约（2026-12-04 当前版）
+# 02 · 接口契约（2026-12-06 当前版）
 
-> 版本：2.1.0 · 取代 2026-11-29 的 12 接口版本（`/api/diagnose`、`/api/funnel`、`/api/agent/run` SSE 等已作废）。
+> 版本：2.2.0 · 取代 2026-11-29 的 12 接口版本（`/api/diagnose`、`/api/funnel`、`/api/agent/run` SSE 等已作废）。
 > 任何字段变更先改本文件，A 批准后版本号 +0.1，并运行 `python scripts/export_openapi.py`。
 > 前端只依赖本文件；B/C 不得自行加字段。
 
@@ -19,6 +19,7 @@
 
 - 字段命名统一：`url`（不是 source）、`marketId`、`categoryId`、`grade`、`updatedAt`。
 - `zhihu uid` 是 int64，超过 JS 安全整数：后端以字符串返回，前端不得转 Number。
+- 错误语义：只有模型/运行时异常在 `/api/chat` 软降级为 `mode=offline`；请求校验 422、鉴权 401/403、限流 429、版本冲突 409 保留原语义，不吞成 200。
 
 ---
 
@@ -81,15 +82,16 @@
 ```json
 {
   "ok": true,
-  "version": "2026-12-04",
+  "version": "2026-12-06",
   "llm": "offline",
+  "llm_configured": false,
   "knowledge_items": 0,
   "db": "ok",
   "time": "2026-12-04T15:00:00+08:00"
 }
 ```
 
-`llm`: `online | offline`；`db`: `ok | error`。部署后 C 用手机 4G 打开并截图。
+`llm`: `online | offline`，表示配置模式；`llm_configured`: `mode/key/base_url/model` 是否齐全。两者都不是模型连通性探测；真实成功以 `/api/chat` 的 `mode` 和 trace 为准。`db`: `ok | error`。部署后 C 用手机 4G 打开并截图。
 
 ---
 
@@ -317,8 +319,9 @@ https://openapi.zhihu.com/authorize?redirect_uri={urlencode(REDIRECT_URI)}&app_i
 
 | 环节 | 超时 | 失败行为 |
 |---|---|---|
-| 前端 `/api/chat` | 6s | 切模板，标「离线规则」 |
-| 后端 LLM | 45s | 返回 `mode=offline` + 模板 |
+| 前端 `/api/chat` | 10s | 切模板，标「离线规则」 |
+| 后端单次 LLM | 8s | 返回 `mode=offline` + 模板 |
+| 工具循环总预算 | 10s | 按当前结果返回，warnings 说明 |
 | `/api/knowledge` | 100ms 目标 | 返回空数组 |
 | 项目保存 | 5s | 写本地，chip「仅本地」，后台重试 |
 | OAuth 换 token | 10s | 502，前端提示，匿名继续 |
@@ -329,6 +332,7 @@ https://openapi.zhihu.com/authorize?redirect_uri={urlencode(REDIRECT_URI)}&app_i
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
+| 2.2.0 | 2026-12-06 | health 增加 `llm_configured`；前端 10s / 后端单次 8s / 循环 10s；错误语义明确；React 成为正式前端（产物仍是 `prototype/index_v5.html`） |
 | 2.1.0 | 2026-12-05 | 经负责人确认增加可选 workspace，完整保存前端进度；端点和 Agent 白名单不变 |
 | 2.0.0 | 2026-12-04 | 重写：`/api/chat`、`/api/knowledge`、`/api/projects/*`、`/api/auth/zhihu/*`；ProjectState、项目码、OAuth 协议缺口 |
 | 1.0.0 | 2026-11-29 | 旧版：17 实体、12 接口、SSE；已作废 |

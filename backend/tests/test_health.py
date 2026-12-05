@@ -11,3 +11,4 @@ def test_health():
     assert data["ok"] is True
     assert data["db"] == "ok"
     assert data["llm"] in ("online", "offline")
+    assert isinstance(data["llm_configured"], bool)

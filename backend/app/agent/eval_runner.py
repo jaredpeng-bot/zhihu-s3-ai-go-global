@@ -1,4 +1,4 @@
-"""eval_runner.py · 10–20 条产品级 case 的确定性评测。
+"""eval_runner.py · 20 条产品级 case 的确定性评测。
 
 它和 pytest 单测的区别：
   - 单测测函数（update_profile 的参数校验）；
@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from ..models import ChatRequest, Citation
-from .runtime import _live_enabled, run_chat
+from .runtime import live_enabled, run_chat
 
 CASES_PATH = Path(__file__).resolve().parents[3] / "eval" / "cases.json"
 
@@ -180,7 +180,7 @@ def run_case(case: dict[str, Any], mode: str = "offline") -> CaseResult:
     case_id = str(case.get("id", "?"))
     title = str(case.get("title", ""))
 
-    if mode == "live" and not _live_enabled():
+    if mode == "live" and not live_enabled():
         return CaseResult(
             case_id=case_id,
             title=title,

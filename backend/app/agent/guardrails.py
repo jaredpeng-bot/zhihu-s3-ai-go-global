@@ -301,7 +301,22 @@ def _check_numbers(
 
 
 # =====================================================================
-# 第 5 节 · 总入口
+# 第 5 节 · Markdown 清理
+# =====================================================================
+# 后端返回纯文本；模型偶尔会带 **、##、反引号。这里只去符号，不重写内容。
+_MD_BOLD = re.compile(r"(\*\*|__)(.+?)\1")
+_MD_HEADING = re.compile(r"^\s{0,3}#{1,6}\s*", re.MULTILINE)
+_MD_CODE = re.compile(r"`([^`]+)`")
+
+
+def _strip_markdown(text: str) -> str:
+    text = _MD_BOLD.sub(r"\2", text)
+    text = _MD_HEADING.sub("", text)
+    return _MD_CODE.sub(r"\1", text)
+
+
+# =====================================================================
+# 第 6 节 · 总入口
 # =====================================================================
 def check_reply(
     reply: str,
@@ -320,6 +335,7 @@ def check_reply(
     warnings: list[str] = []
     allowed_citations = citations or []
 
+    text = _strip_markdown(text)
     text = _check_banned(text, warnings)
     text = _check_citation_claims(text, allowed_citations, warnings)
     text = _check_urls(text, allowed_citations, warnings)

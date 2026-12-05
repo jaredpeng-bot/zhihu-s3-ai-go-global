@@ -33,6 +33,16 @@ def test_clean_reply_passes_unchanged():
     assert result.warnings == []
 
 
+def test_strips_markdown_symbols():
+    result = check_reply(
+        "## 结论\n**已记下**：预算 5 万。",
+        state={"profile": {"budget": 50000}},
+    )
+    assert "**" not in result.reply
+    assert "##" not in result.reply
+    assert "已记下" in result.reply
+
+
 def test_year_hs_and_days_are_not_money():
     text = "2026 年 HS 420100，海运 30 天。"
     result = check_reply(text)

@@ -10,8 +10,8 @@
 ## 60 秒看懂
 
 - **做什么**：面向想入行 B2B 外贸的零基础个人，陪他从「我能不能做」走到「第一笔钱到账」的角色化 AI 团队工作台。
-- **当前栈**：单文件 HTML 前端（`prototype/index_v5.html`）+ FastAPI 薄后端 + SQLite（项目/会话）+ JSON 知识库（BM25，不用向量库）。
-- **不是 React**：11/29 的 React/Vite/七屏方案已作废；不要再建 `frontend/`。
+- **当前栈**：React 19 + Vite + TypeScript（`frontend/`）构建成自包含 `prototype/index_v5.html`；FastAPI 薄后端 + SQLite（项目/会话）+ JSON 知识库（BM25）。
+- **React 是正式前端**：源码在 `frontend/`，`prototype/index_v5.html` 是 `npm run build` 产物，不要手改；legacy engine 只做兼容。
 - **存储**：B 档主（SQLite `projects` + 6 位项目码），A 档兜底（localStorage）；OAuth P1 叠在匿名之上，没凭证就隐藏登录。
 - **怎么交**：可运行 Demo + 产品说明；私有仓库评委打不开，提交交 zip 或临时 public。
 
@@ -20,6 +20,13 @@
 ## 本地启动
 
 ```powershell
+# 0. 前端（React → prototype/index_v5.html）
+#    若 frontend/ 还没合并，跳过这一步，直接用已提交的 prototype/index_v5.html
+cd D:\知乎黑客松_出海\04_开发\frontend
+npm ci
+npm run build
+cd ..
+
 # 1. 后端（Windows PowerShell）
 cd D:\知乎黑客松_出海\04_开发
 copy .env.example .env
@@ -60,8 +67,12 @@ uvicorn app.main:app --reload --app-dir backend --port 8000
 │   │       └── auth.py      # /api/auth/zhihu/*
 │   ├── tests/
 │   └── pyproject.toml
+├── frontend/                # React 19 + Vite 源码（B；合并 React 分支后生效）
+│   ├── src/
+│   └── scripts/publish.mjs  # 构建后写回 prototype/index_v5.html
 ├── prototype/
-│   └── index_v5.html        # B 的唯一前端文件（桌面 v4）
+│   ├── index_v5.html        # 构建产物，不要手改
+│   └── legacy-engine.html   # 兼容引擎
 ├── data/
 │   ├── schema.sql           # SQLite 表结构
 │   └── knowledge.json       # C 产出；当前为空数组
@@ -107,7 +118,7 @@ uvicorn app.main:app --reload --app-dir backend --port 8000
 | 代号 | 主责 | 目录 |
 |---|---|---|
 | **A** | 契约、Agent、`/api/chat`、集成与提交 | `backend/app/api/chat.py`、`backend/app/agent/`、`docs/02_CONTRACTS.md` |
-| **B** | 单文件前端、ProjectStore、项目码/登录 UI、RAG、角色 prompt、视频 | `prototype/`、`backend/app/rag/`、`backend/agent/prompts/` |
+| **B** | React 前端、构建产物、ProjectStore、项目码/登录 UI、RAG、角色 prompt、视频 | `frontend/`、`prototype/`、`backend/app/rag/`、`backend/agent/prompts/` |
 | **C** | `/api/projects`、`/api/auth`、OAuth key、SQLite 持久化、知识库、部署、评测、产品说明/提交包 | `backend/app/api/projects.py`、`auth.py`、`data/`、`deploy/`、`eval/`、`docs/submission/` |
 
 > 以上是默认 owner，不是锁死：实现方式、代码结构、任务顺序由 owner 决定；跨目录先沟通，换 owner 群里公告。

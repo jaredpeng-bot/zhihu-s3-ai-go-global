@@ -436,5 +436,23 @@
       "reply_contains": ["无来源"],
       "warnings_contains": ["禁语"]
     }
+  },
+  {
+    "id": "markdown-cleanup",
+    "title": "Agent 输出的 Markdown 符号要清理",
+    "role": "planner",
+    "step": 1,
+    "message": "我预算 5 万",
+    "state": { "step": 1, "profile": { "budget": 50000 } },
+    "facts": {},
+    "history": [],
+    "script": [
+      { "type": "text", "content": "## 结论\n**已记下**：预算 5 万。" }
+    ],
+    "expect": {
+      "mode": "online",
+      "reply_not_contains": ["**", "##"],
+      "reply_contains": ["已记下"]
+    }
   }
 ]

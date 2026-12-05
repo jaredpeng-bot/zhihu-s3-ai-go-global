@@ -1,8 +1,8 @@
 # Eval results
 
-- time: 2026-12-05T22:17:38+08:00
+- time: 2026-12-06T00:51:50+08:00
 - mode: offline
-- passed: 20/20
+- passed: 21/21
 
 | id | title | mode | result | failures |
 |---|---|---|---|---|
@@ -26,6 +26,7 @@
 | derived-price | 派生价差也要拦 | offline | PASS |  |
 | citation-url-tracking | citation 带 tracking 的链接不应被误拦 | offline | PASS |  |
 | market-size-ban | 市场规模禁语 | offline | PASS |  |
+| markdown-cleanup | Agent 输出的 Markdown 符号要清理 | offline | PASS |  |
 
 ## budget-profile · 用户报预算和兼职，更新 profile
 
@@ -186,3 +187,12 @@
 - reply: 这个规模（无来源，不展开）很大。
 - state_patch: {}
 - warnings: ["已拦截禁语：市场规模"]
+
+## markdown-cleanup · Agent 输出的 Markdown 符号要清理
+
+- result: PASS
+- elapsed: 0.00s
+- reply: 结论
+已记下:预算 5 万。
+- state_patch: {}
+- warnings: []

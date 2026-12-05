@@ -14,6 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       backend: ${{ steps.check.outputs.backend }}
+      frontend: ${{ steps.check.outputs.frontend }}
     steps:
       - uses: actions/checkout@v4
       - id: check
@@ -22,6 +23,11 @@ jobs:
             echo "backend=true" >> "$GITHUB_OUTPUT"
           else
             echo "backend=false" >> "$GITHUB_OUTPUT"
+          fi
+          if [ -f frontend/package.json ]; then
+            echo "frontend=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "frontend=false" >> "$GITHUB_OUTPUT"
           fi
 
   backend:
@@ -61,6 +67,35 @@ jobs:
           scripts/test_smoke_demo.py
       - name: Knowledge evidence
         run: python scripts/check_evidence.py --min-items 0
+
+  frontend:
+    needs: detect
+    if: needs.detect.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install
+        working-directory: frontend
+        run: npm ci
+      - name: Typecheck
+        working-directory: frontend
+        run: npm run typecheck
+      - name: Build and publish
+        working-directory: frontend
+        run: npm run build
+      - name: Published HTML must be in sync
+        run: |
+          if [ -n "$(git status --porcelain -- prototype/index_v5.html)" ]; then
+            echo "::error::prototype/index_v5.html 与 frontend 构建不一致：运行 npm run build 并提交产物。"
+            git --no-pager diff --stat -- prototype/index_v5.html
+            exit 1
+          fi
+          echo "published frontend in sync"
 
   contract:
     needs: detect

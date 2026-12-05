@@ -43,7 +43,7 @@
 停止条件：
   - 模型不再要工具（正常结束）
   - 达到 MAX_STEPS（默认 6 轮）
-  - 超过 TIMEOUT_SECONDS（默认 60 秒）
+  - 超过 TIMEOUT_SECONDS（默认 10 秒）
   - 模型调用异常 / 返回空（降级到离线模板）
 
 =====================================================================
@@ -85,7 +85,7 @@
   3. 跑：
        cd D:\\知乎黑客松_出海\\04_开发\\backend
        python -m pytest tests/test_runtime.py -q
-     应该是 12 passed；全量 103 passed；eval 20/20。
+     应该是 12 passed；全量 103 passed；eval 21/21。
   4. 下一讲：第 4 讲「上下文与记忆」（pending vs confirmed、history 截断）；
      第 5 讲才写 guardrails.py（数字溯源 / 禁语 / 引用）。
 """
@@ -118,7 +118,8 @@ from .trace import Trace, summarize
 LLMFunction = Callable[[list[dict[str, Any]], list[dict[str, Any]]], dict[str, Any]]
 
 MAX_STEPS = 6
-TIMEOUT_SECONDS = 60.0
+TIMEOUT_SECONDS = 10.0
+LLM_TIMEOUT_SECONDS = 8.0
 
 # 契约允许写进 state_patch 的顶层字段（docs/02_CONTRACTS.md）。
 PATCH_KEYS = {
@@ -177,6 +178,7 @@ SYSTEM_PROMPT = """你是外贸新手工作台里的{role}。
 4. 需要知乎证据时，只使用系统提供的 citations；没有引用就不要说“知乎说”。
 5. 用户信息不完整时，先问一个最关键的问题，不要一次问五个。
 6. 用户明确拍板时才调用选择类工具；只是在比较、提问时不要调用。
+7. 不要使用 Markdown 星号或标题符号；用短句和数字列表。
 """
 
 OFFLINE_REPLY = {
@@ -243,7 +245,7 @@ def build_messages(
 # =====================================================================
 # 第 2 节 · 模型适配器与降级（已写好，读懂即可）
 # =====================================================================
-def _live_enabled() -> bool:
+def live_enabled() -> bool:
     """只有显式 live + 三个配置齐全，才调真模型。"""
     return AGENT_MODE == "live" and bool(LLM_API_KEY and LLM_BASE_URL and LLM_MODEL)
 
@@ -272,7 +274,7 @@ def _call_llm(
             "Authorization": f"Bearer {LLM_API_KEY}",
         },
     )
-    with urlopen(request, timeout=45) as response:
+    with urlopen(request, timeout=LLM_TIMEOUT_SECONDS) as response:
         return json.loads(response.read().decode("utf-8"))
 
 
@@ -477,7 +479,7 @@ def _guarded_response(
 #     citations = citations or []
 #
 #     if llm is None:
-#         if not _live_enabled():
+#         if not live_enabled():
 #             return _offline(payload)
 #         llm = _call_llm
 #
@@ -576,7 +578,7 @@ def run_chat(
     )
 
     if llm is None:
-        if not _live_enabled():
+        if not live_enabled():
             result = _offline(payload)
             trace.event(
                 "final",

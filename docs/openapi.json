@@ -422,6 +422,108 @@
   },
   "components": {
     "schemas": {
+      "ActionTarget": {
+        "properties": {
+          "entityType": {
+            "type": "string",
+            "enum": [
+              "customer",
+              "supplier",
+              "order",
+              "product",
+              "market",
+              "category",
+              "global"
+            ],
+            "title": "Entitytype"
+          },
+          "entityId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entityid"
+          }
+        },
+        "type": "object",
+        "required": [
+          "entityType"
+        ],
+        "title": "ActionTarget"
+      },
+      "AgentAction": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "openEntity",
+              "startQuote",
+              "focusCopilot",
+              "previewPatch",
+              "createOrderDraft"
+            ],
+            "title": "Type"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActionTarget"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "payload": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payload"
+          },
+          "requiresConfirm": {
+            "type": "boolean",
+            "title": "Requiresconfirm",
+            "default": false
+          },
+          "contextVersion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contextversion"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "label"
+        ],
+        "title": "AgentAction",
+        "description": "服务端只“提议”的 UI 动作；写入一律由客户端确认后完成。"
+      },
       "ChatRequest": {
         "properties": {
           "role": {
@@ -517,6 +619,34 @@
             ],
             "title": "Mode",
             "default": "offline"
+          },
+          "mode_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "not_configured",
+                  "llm_timeout",
+                  "llm_auth",
+                  "llm_rate_limit",
+                  "llm_server_error",
+                  "llm_exception",
+                  "llm_empty",
+                  "runtime_exception"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode Reason"
+          },
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/AgentAction"
+            },
+            "type": "array",
+            "title": "Actions"
           }
         },
         "type": "object",

@@ -82,13 +82,13 @@ def text_response(text):
     }
 
 
-def make_payload(message="我想做德国市场", state=None, role="planner", step=1):
+def make_payload(message="我想做德国市场", state=None, role="planner", step=1, facts=None):
     return ChatRequest(
         role=role,
         step=step,
         message=message,
         state=state or {},
-        facts={},
+        facts=facts or {},
         history=[],
     )
 
@@ -388,3 +388,285 @@ def test_facts_context_is_sent_to_model():
     )
     messages = build_messages(payload, [])
     assert "PawCraft" in messages[1]["content"]
+
+
+# =====================================================================
+# V3 A02：角色权限、动作候选、模式原因、选择依据
+# =====================================================================
+
+
+def test_non_planner_cannot_call_write_tools():
+    llm = FakeLLM(
+        [
+            tool_response("select_market", {"marketId": "DE"}),
+            text_response("我只能建议，不能替你改。"),
+        ]
+    )
+    result = run_chat(make_payload(role="sales"), [], llm=llm)
+
+    assert result.state_patch == {}
+    body = json.loads(tool_messages(llm, 1)[0]["content"])
+    assert body["ok"] is False
+    assert "无权" in body["error"]
+
+
+def test_sales_can_propose_order_draft():
+    payload = make_payload(
+        role="sales",
+        message="客户 c-12 要 500 件，产品 p-1",
+        facts={"context": {"entityType": "customer", "entityId": "c-12", "contextVersion": "p1:c12:3"}},
+    )
+    llm = FakeLLM(
+        [
+            tool_response(
+                "propose_action",
+                {
+                    "type": "createOrderDraft",
+                    "label": "生成订单草稿",
+                    "payload": {
+                        "productId": "p-1",
+                        "customerId": "c-12",
+                        "quantity": 500,
+                        "unitPrice": None,
+                        "deliveryDate": None,
+                    },
+                },
+            ),
+            text_response("草稿可以，先确认条款。"),
+        ]
+    )
+    result = run_chat(payload, [], llm=llm)
+
+    assert len(result.actions) == 1
+    action = result.actions[0]
+    assert action.type == "createOrderDraft"
+    assert action.requiresConfirm is True
+    assert action.contextVersion == "p1:c12:3"
+    assert action.payload["quantity"] == 500
+    assert action.payload["unitPrice"] is None
+    assert action.id.startswith("act_")
+    assert result.state_patch == {}
+
+
+def test_order_draft_rejects_unsourced_quantity():
+    payload = make_payload(role="sales", message="客户 c-12 要下单，产品 p-1")
+    llm = FakeLLM(
+        [
+            tool_response(
+                "propose_action",
+                {
+                    "type": "createOrderDraft",
+                    "payload": {
+                        "productId": "p-1",
+                        "customerId": "c-12",
+                        "quantity": 999,
+                    },
+                },
+            ),
+            text_response("数量需要你确认。"),
+        ]
+    )
+    result = run_chat(payload, [], llm=llm)
+
+    assert result.actions == []
+    assert any("缺少来源" in warning for warning in result.warnings)
+
+
+def test_order_draft_rejects_date_without_year():
+    payload = make_payload(
+        role="sales",
+        message="客户 c-12 要 500 件，12月20日前到",
+    )
+    llm = FakeLLM(
+        [
+            tool_response(
+                "propose_action",
+                {
+                    "type": "createOrderDraft",
+                    "payload": {
+                        "productId": "p-1",
+                        "customerId": "c-12",
+                        "quantity": 500,
+                        "deliveryDate": "2026-12-20",
+                    },
+                },
+            ),
+            text_response("交货是哪一年？"),
+        ]
+    )
+    result = run_chat(payload, [], llm=llm)
+
+    assert result.actions == []
+    assert any("deliveryDate" in warning for warning in result.warnings)
+
+
+def test_order_draft_accepts_fully_sourced_date():
+    payload = make_payload(
+        role="sales",
+        message="客户 c-12 要 500 件，2026年12月20日交货",
+    )
+    llm = FakeLLM(
+        [
+            tool_response(
+                "propose_action",
+                {
+                    "type": "createOrderDraft",
+                    "payload": {
+                        "productId": "p-1",
+                        "customerId": "c-12",
+                        "quantity": 500,
+                        "deliveryDate": "2026-12-20",
+                    },
+                },
+            ),
+            text_response("日期已记下。"),
+        ]
+    )
+    result = run_chat(payload, [], llm=llm)
+
+    assert len(result.actions) == 1
+    assert result.actions[0].payload["deliveryDate"] == "2026-12-20"
+
+
+def test_preview_patch_is_planner_only():
+    action = {
+        "type": "previewPatch",
+        "label": "改成两万",
+        "payload": {"profile": {"budget": 20000}},
+    }
+    payload = make_payload(message="预算改成两万")
+
+    planner_llm = FakeLLM([tool_response("propose_action", action), text_response("好的。")])
+    planner_result = run_chat(payload, [], llm=planner_llm)
+    assert len(planner_result.actions) == 1
+    assert planner_result.actions[0].requiresConfirm is True
+
+    sales_payload = make_payload(message="预算改成两万", role="sales")
+    sales_llm = FakeLLM([tool_response("propose_action", action), text_response("我不能改。")])
+    sales_result = run_chat(sales_payload, [], llm=sales_llm)
+    assert sales_result.actions == []
+    assert any("不能提议动作" in warning for warning in sales_result.warnings)
+
+
+def test_mode_reason_is_set_on_degrade_paths():
+    not_configured = run_chat(make_payload(), [], llm=None)
+    assert not_configured.mode_reason == "not_configured"
+
+    timeout = run_chat(make_payload(), [], llm=FakeLLM([TimeoutError("slow")]))
+    assert timeout.mode_reason == "llm_timeout"
+
+    rate_limit = HTTPError("https://api.example.com", 429, "Too Many Requests", None, None)
+    limited = run_chat(make_payload(), [], llm=FakeLLM([rate_limit]))
+    assert limited.mode_reason == "llm_rate_limit"
+
+    empty = run_chat(make_payload(), [], llm=FakeLLM([{"choices": []}]))
+    assert empty.mode_reason == "llm_empty"
+
+    plain = run_chat(make_payload(), [], llm=FakeLLM([RuntimeError("boom")]))
+    assert plain.mode_reason == "llm_exception"
+
+
+def test_online_response_has_no_mode_reason_and_empty_actions():
+    llm = FakeLLM([text_response("你好。")])
+    result = run_chat(make_payload(), [], llm=llm)
+
+    assert result.mode == "online"
+    assert result.mode_reason is None
+    assert result.actions == []
+
+
+def test_selection_explanation_is_rendered_compactly():
+    payload = make_payload(
+        facts={
+            "selectionExplanation": {
+                "ruleVersion": "marketScore/v1",
+                "markets": [
+                    {
+                        "marketId": "DE",
+                        "total": 82,
+                        "factors": [
+                            {"key": "base", "label": "基础分", "delta": 65},
+                            {"key": "region_match", "label": "地域匹配", "delta": 12},
+                        ],
+                        "hits": ["地域匹配"],
+                    }
+                ],
+                "category": {
+                    "categoryId": "pet-leash",
+                    "keep": True,
+                    "primary": "R03",
+                    "allHits": [
+                        {"ruleId": "R03", "severity": "hard", "decision": "exclude"}
+                    ],
+                },
+            }
+        }
+    )
+    messages = build_messages(payload, [])
+    content = messages[1]["content"]
+
+    assert "市场 DE：82 分" in content
+    assert "地域匹配+12" in content
+    assert "品类 pet-leash：保留" in content
+    # 原始 JSON 键不应整段塞进上下文
+    assert '"selectionExplanation"' not in content
+
+
+def test_order_draft_year_must_come_from_user_message():
+    # state 里带 2026 的时间戳，不能成为“替用户补年份”的依据。
+    payload = make_payload(
+        role="sales",
+        message="客户 c-12 要 500 件，12月20日前到",
+        state={
+            "decisions": [
+                {"at": "2026-12-04T15:00:00+08:00", "key": "market", "value": "DE"}
+            ]
+        },
+    )
+    llm = FakeLLM(
+        [
+            tool_response(
+                "propose_action",
+                {
+                    "type": "createOrderDraft",
+                    "payload": {
+                        "productId": "p-1",
+                        "customerId": "c-12",
+                        "quantity": 500,
+                        "deliveryDate": "2026-12-20",
+                    },
+                },
+            ),
+            text_response("交货是哪一年？"),
+        ]
+    )
+    result = run_chat(payload, [], llm=llm)
+
+    assert result.actions == []
+    assert any("deliveryDate" in warning for warning in result.warnings)
+
+
+def test_selection_explanation_supports_frontend_shape():
+    payload = make_payload(
+        facts={
+            "selectionExplanation": {
+                "ruleVersion": "v3-market-1",
+                "currentProductId": "prod-primary",
+                "topMarkets": [
+                    {
+                        "id": "DE",
+                        "name": "德国",
+                        "score": 82,
+                        "reason": "认证可控",
+                        "factors": ["基础分+65", "地域匹配+12"],
+                    }
+                ],
+                "categoryHits": ["R03:认证成本高"],
+            }
+        }
+    )
+    content = build_messages(payload, [])[1]["content"]
+
+    assert "市场 德国：82 分" in content
+    assert "基础分+65" in content
+    assert "品类命中：R03:认证成本高" in content

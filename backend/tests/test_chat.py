@@ -30,8 +30,10 @@ def test_chat_offline_returns_template():
     assert response.status_code == 200
     data = response.json()
     assert data["mode"] == "offline"
+    assert data["mode_reason"] == "not_configured"
     assert data["reply"]
     assert data["state_patch"] == {}
+    assert data["actions"] == []
     assert isinstance(data["warnings"], list)
 
 

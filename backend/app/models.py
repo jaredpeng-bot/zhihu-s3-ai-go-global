@@ -6,6 +6,36 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+# mode_reason 只在 mode=offline 时有值；online 必须为 None。
+ModeReason = Literal[
+    "not_configured",
+    "llm_timeout",
+    "llm_auth",
+    "llm_rate_limit",
+    "llm_server_error",
+    "llm_exception",
+    "llm_empty",
+    "runtime_exception",
+]
+
+ActionType = Literal[
+    "openEntity",
+    "startQuote",
+    "focusCopilot",
+    "previewPatch",
+    "createOrderDraft",
+]
+
+EntityType = Literal[
+    "customer",
+    "supplier",
+    "order",
+    "product",
+    "market",
+    "category",
+    "global",
+]
+
 
 class ChatRequest(BaseModel):
     role: Literal["planner", "boss", "sales", "ops"] = "planner"
@@ -26,6 +56,23 @@ class Citation(BaseModel):
     score: float | None = None
 
 
+class ActionTarget(BaseModel):
+    entityType: EntityType
+    entityId: str | None = None
+
+
+class AgentAction(BaseModel):
+    """服务端只“提议”的 UI 动作；写入一律由客户端确认后完成。"""
+
+    id: str
+    type: ActionType
+    label: str
+    target: ActionTarget | None = None
+    payload: dict[str, Any] | None = None
+    requiresConfirm: bool = False
+    contextVersion: str | None = None
+
+
 class ChatResponse(BaseModel):
     reply: str
     state_patch: dict[str, Any] = Field(default_factory=dict)
@@ -33,6 +80,8 @@ class ChatResponse(BaseModel):
     finish_step: int | None = None
     warnings: list[str] = Field(default_factory=list)
     mode: Literal["online", "offline"] = "offline"
+    mode_reason: ModeReason | None = None
+    actions: list[AgentAction] = Field(default_factory=list)
 
 
 class KnowledgeRequest(BaseModel):

@@ -803,33 +803,7 @@ export function ProfilePage({
           <Check />
         </Button>
       </div>
-      <section className="surface native-plan">
-        <div className="section-heading">
-          <h3>当前选择</h3>
-          <button className="text-button" onClick={onPlanning}>
-            查看起步方案 →
-          </button>
-        </div>
-        <dl className="record-properties">
-          <div>
-            <dt>目标市场</dt>
-            <dd>
-              {view.onboarding.marketConfirmed
-                ? view.markets.find((m) => m.id === view.state.marketId)?.name
-                : "尚未确认"}
-            </dd>
-          </div>
-          <div>
-            <dt>主推品类</dt>
-            <dd>
-              {view.onboarding.categoryConfirmed
-                ? view.categories.find((c) => c.id === view.state.categoryId)
-                    ?.name
-                : "尚未确认"}
-            </dd>
-          </div>
-        </dl>
-      </section>
+
     </div>
   );
 }

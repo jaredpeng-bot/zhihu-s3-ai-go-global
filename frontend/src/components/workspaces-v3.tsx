@@ -285,65 +285,54 @@ export function CustomerWorkspace({
         </section>
       )}
       {tab === "customers" && (
-        <>
-          <div className="table-toolbar">
-            <span className="toolbar-caption">
-              {preview
-                ? "只读示例预览 · 不写入当前项目"
-                : `${customers.length} 家 · 当前项目（阶段与归档在表格字段中筛选）`}
-            </span>
-            <div className="inline-actions">
-              <Button onClick={() => setPreview(!preview)}>
-                {preview ? "返回真实客户" : "只读示例"}
-              </Button>
-              <Button onClick={onImport}>导入 CSV</Button>
-              <Button variant="default" onClick={onAdd}>
-                <Plus size={14} />
-                添加客户
-              </Button>
+        <section className="surface task-surface contact-list">
+          <div className="section-heading">
+            <div>
+              <span className="eyebrow">CONTACTS</span>
+              <h2>客户联系人</h2>
             </div>
+            <Button variant="default" onClick={onAdd}>
+              <Plus size={14} />
+              添加客户
+            </Button>
           </div>
-          {preview ? (
-            <>
-              <p className="data-notice">
-                以下公司、联系人和评分均为虚构示例；无法创建报价或变更阶段。
-              </p>
-              <div className="table-scroll">
-                <table className="business-table">
-                  <thead>
-                    <tr>
-                      <th>示例公司</th>
-                      <th>国家</th>
-                      <th>联系人</th>
-                      <th>阶段</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {sampleCustomers.map((c) => (
-                      <tr key={c.id}>
-                        <td>{c.name}</td>
-                        <td>{c.country}</td>
-                        <td>{c.contact}</td>
-                        <td>{stageLabels[c.stage]}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </>
+          {customers.filter((customer) => !customer.sample).length ? (
+            <ul className="contact-rows">
+              {customers
+                .filter((customer) => !customer.sample)
+                .map((customer) => (
+                  <li key={customer.id}>
+                    <button
+                      className="contact-row"
+                      onClick={() =>
+                        actions.open({ type: "customer", id: customer.id })
+                      }
+                    >
+                      <CompanyAvatar name={customer.name} />
+                      <span className="contact-main">
+                        <b>{customer.name}</b>
+                        <small>
+                          {customer.country || "国家待补充"} ·{" "}
+                          {customer.contact || "联系人待补充"}
+                          {customer.email ? " · " + customer.email : ""}
+                        </small>
+                      </span>
+                      <span className="contact-stage">
+                        {stageLabels[customer.stage] || "新线索"}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+            </ul>
           ) : (
-            <CustomerTable
-              customers={customers.filter((c) => !c.sample)}
-              onSelect={(c) => actions.open({ type: "customer", id: c.id })}
-              onAdd={onAdd}
-              onBulk={(ids, stage) => call("bulkStatus", ids, stage)}
-              onStage={(c, stage) => call("updateCustomer", c.id, { stage })}
-              notify={actions.notify}
-              savedViews={view.state.uiV2?.savedViews || []}
-              onSaveViews={(v) => call("saveViews", v)}
+            <Empty
+              title="还没有客户"
+              description="从获客页找到客户后，在右上角手动添加；示例客户不会写进真实项目。"
+              action="添加客户"
+              onClick={onAdd}
             />
           )}
-        </>
+        </section>
       )}
       {tab === "inquiry" && (
         <section className="surface task-surface">
@@ -616,142 +605,212 @@ export function SupplierWorkspace({
 }
 export function OrderWorkspace({
   view,
+  engine,
   actions,
   customers,
 }: {
   view: ProjectView;
+  engine: TradeEngine;
   actions: Actions;
   customers: Customer[];
 }) {
-  const [tab, setTab] = useState("drafts"),
-    [buyer, setBuyer] = useState("");
-  const drafts = Object.values<any>(view.state.uiV2?.quoteDrafts || {});
+  const [formOpen, setFormOpen] = useState(false);
+  const [form, setForm] = useState({
+    customerId: "",
+    productId: view.state.uiV2?.currentProductId || "",
+    qty: "",
+    unitPrice: "",
+    deliveryDate: "",
+    terms: "",
+  });
+  const products: any[] = view.state.uiV2?.products || [];
+  const orders = (view.state.orders || []).filter((order: any) => !order.sample);
+  const submit = () => {
+    try {
+      const id = engine.invoke("createOrderFromForm", form);
+      actions.notify("订单已创建，未核验项会保留在详情里");
+      setFormOpen(false);
+      setForm({ ...form, qty: "", unitPrice: "", terms: "" });
+      actions.open({ type: "order", id });
+    } catch (error) {
+      actions.notify((error as Error).message);
+    }
+  };
   return (
-    <>
-      <Tabs
-        items={[
-          ["drafts", "报价草稿"],
-          ["orders", "订单追踪"],
-        ]}
-        value={tab}
-        onChange={setTab}
-      />
-      <div className="table-toolbar">
-        <label className="field compact-field">
-          报价客户
-          <select
-            aria-label="报价客户"
-            value={buyer}
-            onChange={(e) => setBuyer(e.target.value)}
-          >
-            <option value="">请选择客户</option>
-            {customers
-              .filter((c) => !c.sample)
-              .map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-          </select>
-        </label>
-        <Button
-          variant="default"
-          disabled={!buyer}
-          onClick={() => actions.quote(buyer)}
-        >
+    <section className="surface task-surface">
+      <div className="section-heading">
+        <div>
+          <span className="eyebrow">ORDERS</span>
+          <h2>订单追踪</h2>
+        </div>
+        <Button variant="default" onClick={() => setFormOpen((value) => !value)}>
           <Plus size={14} />
-          创建报价
+          创建订单
         </Button>
       </div>
-      {tab === "drafts" &&
-        (drafts.length ? (
-          <div className="table-scroll">
-            <table className="business-table">
-              <thead>
-                <tr>
-                  <th>客户</th>
-                  <th>更新时间</th>
-                  <th>状态</th>
-                  <th>操作</th>
-                </tr>
-              </thead>
-              <tbody>
-                {drafts.map((d) => (
-                  <tr key={d.customerId}>
-                    <td>
-                      {customers.find((c) => c.id === d.customerId)?.name ||
-                        "关联缺失"}
-                    </td>
-                    <td>{new Date(d.updatedAt).toLocaleString()}</td>
-                    <td>草稿 · 未批准</td>
-                    <td>
-                      <Button
-                        size="sm"
-                        onClick={() => actions.quote(d.customerId)}
-                      >
-                        继续报价
-                      </Button>
-                    </td>
-                  </tr>
+      {formOpen && (
+        <form
+          className="customer-form order-create-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            submit();
+          }}
+        >
+          <div className="form-grid">
+            <label>
+              客户
+              <select
+                aria-label="订单客户"
+                value={form.customerId}
+                onChange={(event) =>
+                  setForm({ ...form, customerId: event.target.value })
+                }
+              >
+                <option value="">请选择真实客户</option>
+                {customers
+                  .filter((customer) => !customer.sample)
+                  .map((customer) => (
+                    <option key={customer.id} value={customer.id}>
+                      {customer.name}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <label>
+              产品
+              <select
+                aria-label="订单产品"
+                value={form.productId}
+                onChange={(event) =>
+                  setForm({ ...form, productId: event.target.value })
+                }
+              >
+                <option value="">请选择产品</option>
+                {products.map((product: any) => (
+                  <option key={product.id} value={product.id}>
+                    {product.name}
+                  </option>
                 ))}
-              </tbody>
-            </table>
+              </select>
+            </label>
+            <label>
+              数量
+              <input
+                aria-label="订单数量"
+                type="number"
+                min="1"
+                value={form.qty}
+                onChange={(event) =>
+                  setForm({ ...form, qty: event.target.value })
+                }
+              />
+            </label>
+            <label>
+              单价（可空，未知留空）
+              <input
+                aria-label="订单单价"
+                type="number"
+                min="0"
+                value={form.unitPrice}
+                onChange={(event) =>
+                  setForm({ ...form, unitPrice: event.target.value })
+                }
+              />
+            </label>
+            <label>
+              交货日期（可空）
+              <input
+                aria-label="订单交货日期"
+                type="date"
+                value={form.deliveryDate}
+                onChange={(event) =>
+                  setForm({ ...form, deliveryDate: event.target.value })
+                }
+              />
+            </label>
+            <label>
+              付款条款（可空）
+              <input
+                aria-label="订单条款"
+                value={form.terms}
+                onChange={(event) =>
+                  setForm({ ...form, terms: event.target.value })
+                }
+                placeholder="例如：30% T/T 定金，70% 见提单"
+              />
+            </label>
           </div>
-        ) : (
-          <Empty
-            title="从客户开始第一份报价"
-            description="无需先完成核价即可保存草稿；正式批准仍需供应商、成本、询盘与风控核验。"
-          />
-        ))}
-      {tab === "orders" &&
-        (view.state.orders.length ? (
-          <div className="table-scroll">
-            <table className="business-table">
-              <thead>
-                <tr>
-                  <th>订单</th>
-                  <th>客户</th>
-                  <th>下一节点</th>
-                  <th>发货日期</th>
-                  <th>操作</th>
-                </tr>
-              </thead>
-              <tbody>
-                {view.state.orders.map((o: any) => (
-                  <tr key={o.id}>
+          <p className="inline-note">
+            创建的是订单草稿：未知单价、供应商、成本与付款凭证会保留为待核验，不会自动批准。
+          </p>
+          <div className="inline-actions">
+            <Button onClick={() => setFormOpen(false)}>取消</Button>
+            <Button variant="default" type="submit">
+              创建订单草稿
+            </Button>
+          </div>
+        </form>
+      )}
+      {orders.length ? (
+        <div className="table-scroll">
+          <table className="business-table">
+            <thead>
+              <tr>
+                <th>订单</th>
+                <th>客户</th>
+                <th>产品</th>
+                <th>进度</th>
+                <th>下一节点</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              {orders.map((order: any) => {
+                const done = (order.nodes || []).filter((node: any) => node.done)
+                  .length;
+                const total = (order.nodes || []).length;
+                const next = (order.nodes || []).find(
+                  (node: any) => !node.done,
+                );
+                return (
+                  <tr key={order.id}>
                     <td>
-                      {o.id}
+                      <b>{order.id}</b>
                       <small className="cell-sub">
-                        {o.sample ? "示例" : "用户记录"}
+                        {order.draft ? "草稿 · 待核验" : "已创建"}
                       </small>
                     </td>
-                    <td>{o.buyer}</td>
+                    <td>{order.buyer || "待补充"}</td>
+                    <td>{order.product || order.productId || "待补充"}</td>
                     <td>
-                      {o.nodes.find((n: any) => !n.done)?.name || "已结案"}
+                      {done}/{total}
                     </td>
-                    <td>{o.shipDate || "待确认"}</td>
+                    <td>{next?.name || "已结案"}</td>
                     <td>
                       <Button
                         size="sm"
                         onClick={() =>
-                          actions.open({ type: "order", id: o.id })
+                          actions.open({ type: "order", id: order.id })
                         }
                       >
-                        查看订单
+                        查看
                       </Button>
                     </td>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <Empty
-            title="暂无批准订单"
-            description="报价草稿经用户批准后，沿原有规则生成订单与物流节点。"
-          />
-        ))}
-    </>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <Empty
+          title="还没有订单"
+          description="选客户、产品和数量就能先建订单草稿；供应商、成本与凭证可后补。"
+          action="创建第一笔订单"
+          onClick={() => setFormOpen(true)}
+        />
+      )}
+    </section>
   );
 }
 export function OverviewV3({
@@ -936,10 +995,6 @@ export function MarketsV3({
               <small className="muted">待确认市场与品类后自动生成产品</small>
             )}
           </div>
-          <Button size="sm" onClick={() => setWizardOpen(true)}>
-            <Plus size={13} />
-            新建产品
-          </Button>
         </div>
         <div className="chain-steps" aria-label="产品业务链条">
           <button className="chain-pill" onClick={() => setTab("market")}>
@@ -983,6 +1038,8 @@ export function MarketsV3({
           </p>
         )}
       </section>
+      {!wizardOpen && (
+        <>
       <Tabs
         items={[
           ["products", "我的产品"],
@@ -1088,8 +1145,6 @@ export function MarketsV3({
             <Empty
               title="还没有产品"
               description="创建产品会先选择目标市场与品类，再生成产品；不会用默认值替你决定。"
-              action="创建第一个产品"
-              onClick={() => setWizardOpen(true)}
             />
           )}
         </section>
@@ -1103,6 +1158,8 @@ export function MarketsV3({
           openSupplier={() => actions.go("suppliers")}
           onStepChat={() => actions.focus("planner")}
         />
+      )}
+        </>
       )}
       {wizardOpen && (
         <ProductWizard
@@ -1164,8 +1221,10 @@ function ProductWizard({
     }
   };
   return (
-    <div className="wizard-backdrop" role="dialog" aria-modal="true">
-      <section className="surface wizard-card" aria-label="创建新产品">
+    <section
+      className="surface task-surface wizard-card wizard-inline"
+      aria-label="创建新产品"
+    >
         <header className="wizard-head">
           <div>
             <span className="tiny-label">创建新产品 · 第 {step + 1}/3 步</span>
@@ -1275,9 +1334,8 @@ function ProductWizard({
               </Button>
             )}
           </div>
-        </footer>
-      </section>
-    </div>
+      </footer>
+    </section>
   );
 }
 
@@ -1526,7 +1584,7 @@ export function QuoteComposer({
           已确认付款条款与风险
         </label>
         <Button
-          disabled={changed || !d || !!view.gaps.length || !buyer || !terms}
+          disabled={changed || !d || !buyer || !terms}
           onClick={() => {
             try {
               const order = engine.invoke("approveDraft", id, buyer, terms);
@@ -1537,7 +1595,7 @@ export function QuoteComposer({
             }
           }}
         >
-          批准报价并创建订单
+          创建订单（待核验项保留）
         </Button>
       </div>
     </div>

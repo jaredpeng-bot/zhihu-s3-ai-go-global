@@ -164,22 +164,10 @@ try {
   await button("客户管理");
   check(
     await p.evaluate(
-      `!document.querySelector('.business-table tbody .record-name')`,
+      `document.body.innerText.includes('还没有客户') && !document.body.innerText.includes('只读示例')`,
     ),
-    "real workspace has an empty customer state",
+    "real workspace has an empty contact list without sample toggle",
   );
-  await button("只读示例");
-  check(
-    await p.evaluate(
-      `document.querySelector('.business-table').textContent.includes('PawCraft')`,
-    ),
-    "sample preview is visible",
-  );
-  check(
-    (await snap()).state.customers.length === 0,
-    "viewing examples does not import entities",
-  );
-  await button("返回真实客户");
   await button("添加客户");
   await p.evaluate(
     `(()=>{const els=document.querySelectorAll('.customer-form input');for(const [i,value]of [[0,'Harbor V3 Trading'],[1,'Maya'],[2,'maya@harbor.example']]){if(els[i]){Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(els[i],value);els[i].dispatchEvent(new Event('input',{bubbles:true}));}}})()`,
@@ -191,7 +179,7 @@ try {
     "new customer is persistent and does not import samples",
   );
   const customer = s.state.customers[0].id;
-  await p.evaluate(`document.querySelector('.record-name').click()`);
+  await p.evaluate(`document.querySelector('.contact-row').click()`);
   await pause(100);
   await button("创建报价");
   check(
@@ -208,7 +196,7 @@ try {
   );
   check(
     await p.evaluate(
-      `[...document.querySelectorAll('button')].find(b=>b.textContent.includes('批准报价并创建订单')).disabled`,
+      `[...document.querySelectorAll('button')].find(b=>b.textContent.includes('创建订单（待核验项保留）')).disabled`,
     ),
     "incomplete/unverified quote cannot be approved",
   );
@@ -287,11 +275,8 @@ try {
     "order and all links survive refresh",
   );
   await button("订单追踪");
-  await p.evaluate(
-    `([...document.querySelectorAll('.view-tabs button')].find(b=>b.textContent==='订单追踪')).click()`,
-  );
   await pause(100);
-  await button("查看订单");
+  await button("查看");
   check(
     await p.evaluate(
       `document.querySelector('.entity-detail').textContent.includes('Harbor V3 Trading')`,

@@ -91,17 +91,12 @@ try {
 
   await clickButton('客户管理');
   check(
-    await waitFor('document.body.textContent.includes("只读示例")'),
-    'customer workspace exposes the read-only sample toggle',
-  );
-  await clickButton('只读示例');
-  check(
-    await waitFor('document.body.textContent.includes("只读示例预览")'),
-    'read-only sample customers open without writing',
+    await waitFor('document.body.textContent.includes("客户联系人")'),
+    'customer management renders a contact list',
   );
   check(
-    await waitFor('document.querySelectorAll(".business-table tbody tr").length > 0'),
-    'read-only sample customers render',
+    await waitFor('!document.body.textContent.includes("只读示例")'),
+    'customer management drops the sample toggle',
   );
   check(
     await waitFor(
@@ -145,8 +140,13 @@ try {
 
   await clickNav('订单追踪');
   check(
-    await waitFor('!!document.querySelector(\'select[aria-label="报价客户"]\')'),
-    'order workspace shows the quote customer selector',
+    await waitFor('document.body.textContent.includes("创建订单")'),
+    'order workspace offers order creation',
+  );
+  await clickButton('创建订单');
+  check(
+    await waitFor(`!!document.querySelector('select[aria-label="订单客户"]')`),
+    'order creation form opens with a customer selector',
   );
 
   check(errors.length === 0, 'no uncaught page exceptions' + (errors.length ? ': ' + errors.join(' | ') : ''));

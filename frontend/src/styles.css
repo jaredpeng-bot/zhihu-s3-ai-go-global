@@ -2964,3 +2964,54 @@ input[type="checkbox"] {
   padding: 8px;
   border-radius: 6px;
 }
+
+.contact-rows {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.contact-rows li + li {
+  border-top: 1px solid var(--line, #e4e7ec);
+}
+.contact-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 6px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.contact-row:hover {
+  background: #f8f9fb;
+}
+.contact-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+.contact-main small {
+  color: var(--muted, #667085);
+  font-size: 12px;
+}
+.contact-stage {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #eef2ff;
+  color: var(--blue, #3458d4);
+  font-size: 12px;
+}
+.wizard-inline {
+  width: 100%;
+  max-width: none;
+}
+.order-create-form {
+  margin: 10px 0 14px;
+  padding: 14px;
+  border: 1px solid var(--line, #e4e7ec);
+  border-radius: 8px;
+  background: #f8f9fb;
+}

@@ -912,9 +912,10 @@ export default function App() {
                       onAdd={() => setSupplierAdd(true)}
                     />
                   )}
-                  {page === "orders" && (
+                  {page === "orders" && engine && (
                     <OrderWorkspace
                       view={view}
+                      engine={engine}
                       actions={actions}
                       customers={customers}
                     />

@@ -160,8 +160,24 @@ Object.assign(methods, {
   approveDraft(id, buyer, terms) {
     if (state.customerId !== id) throw Error("请重新选择报价客户");
     const gaps = ready();
-    if (gaps.length) throw Error(gaps.join("；"));
     if (!buyer || !terms) throw Error("请明确确认买家与付款条件");
+    if (gaps.length) {
+      const productId = state.uiV2.currentProductId || null;
+      if (productId) {
+        const orderId = methods.createOrderFromForm({
+          customerId: id,
+          productId,
+          qty: state.quote?.qty,
+          unitPrice: state.quote?.price,
+          terms: "待确认条款",
+        });
+        delete state.uiV2.quoteDrafts[id];
+        rerender();
+        showToast("已创建订单草稿；供应商、成本与凭证仍待核验");
+        return orderId;
+      }
+      throw Error(gaps.join("；"));
+    }
     const n = state.orders.length;
     methods.openWorkflow("business", "quote");
     const b = document.getElementById("buyerCheck"),
@@ -183,6 +199,75 @@ Object.assign(methods, {
     delete state.uiV2.quoteDrafts[id];
     rerender();
     return o.id;
+  },
+  createOrderFromForm(form = {}) {
+    const customer = state.customers.find(
+      (item) => item.id === form.customerId && !item.sample,
+    );
+    if (!customer) throw Error("请选择真实客户");
+    const product = (state.uiV2.products || []).find(
+      (item) => item.id === form.productId,
+    );
+    if (!product) throw Error("请选择产品");
+    const qty = Number(form.qty);
+    if (!Number.isFinite(qty) || qty <= 0) throw Error("请输入有效数量");
+    const unit =
+      form.unitPrice === "" || form.unitPrice == null
+        ? null
+        : Number(form.unitPrice);
+    if (unit !== null && !(unit > 0)) throw Error("单价无效");
+    const now = new Date();
+    const id =
+      "ORD-" +
+      now.toISOString().slice(2, 10).replace(/-/g, "") +
+      "-" +
+      crypto.randomUUID().slice(0, 4).toUpperCase();
+    const names =
+      typeof NODE_NAMES !== "undefined"
+        ? NODE_NAMES
+        : ["询盘", "报价", "定金", "生产", "质检", "发货"];
+    const order = {
+      id,
+      buyer: customer.name,
+      customerId: customer.id,
+      product: product.name,
+      productId: product.id,
+      supplier:
+        state.suppliers.find((item) => item.id === state.supplierId) || null,
+      supplierId: state.supplierId || null,
+      quote: {
+        price: unit ?? 0,
+        qty,
+        fx: state.quote?.fx ?? null,
+        unit,
+        margin: null,
+      },
+      nodes: names.map((name) => ({
+        name,
+        done: false,
+        date: "",
+        evidence: "",
+      })),
+      shipDate: form.deliveryDate || "",
+      terms: String(form.terms || "").slice(0, 200),
+      actual: null,
+      sample: false,
+      draft: true,
+      provenance: "订单页手动创建，待核验",
+      doc: {},
+      inquiry: {
+        text: "",
+        buyer: customer.name,
+        grade: null,
+        channel: "手动创建",
+      },
+      risk: {},
+    };
+    state.orders.push(order);
+    methods.linkCustomerProduct(customer.id, product.id);
+    record("你（拍板）", "创建订单草稿：" + id, "订单");
+    rerender();
+    return id;
   },
   createProduct(input = {}) {
     const now = new Date().toISOString();

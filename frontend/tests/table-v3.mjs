@@ -72,42 +72,25 @@ try {
       sample: false,
     });
   await button("客户与发现");
+  await button("客户管理");
+  check(
+    await p.evaluate(`document.querySelectorAll('.contact-row').length===13`),
+    "customer contact list renders every real contact",
+  );
+  check(
+    await p.evaluate(`!document.body.textContent.includes('只读示例')`),
+    "contact list has no sample toggle",
+  );
+  await p.evaluate(`document.querySelector('.contact-row').click()`);
+  await pause(150);
   check(
     await p.evaluate(
-      `document.querySelectorAll('.business-table tbody tr').length===10`,
+      `document.querySelector('.entity-page')?.innerText.includes('Harbor Alpha')`,
     ),
-    "paginated real customer table",
+    "contact row opens the customer detail page",
   );
-  await input("搜索客户", "Harbor");
-  check(
-    await p.evaluate(
-      `document.querySelectorAll('.business-table tbody tr').length===1`,
-    ),
-    "global customer search",
-  );
-  check(
-    await p.evaluate(
-      `!document.querySelector('[aria-label="客户视图"]')`,
-    ),
-    "redundant customer sub-view tabs removed",
-  );
-  await input("搜索客户", "");
-  await click('[aria-label="选择当前页客户"]');
-  await button("标记跟进中");
-  check(
-    await p.evaluate(
-      `${bridge}.snapshot().state.customers.filter(c=>c.stage==='contacted').length===10`,
-    ),
-    "bulk action changes only selected page records",
-  );
-  await button("显示列");
-  check(
-    await p.evaluate(`!!document.querySelector('[role="menuitemcheckbox"]')`),
-    "customizable column controls",
-  );
-  await p.evaluate(
-    `document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))`,
-  );
+  await p.evaluate(`history.back()`);
+  await pause(250);
   await click('[aria-label="折叠侧栏"]');
   check(
     await p.evaluate(

@@ -202,6 +202,9 @@ export function Onboarding({
   }
   return (
     <div className="onboarding-native">
+      <p className="data-footnote">
+        规则评分、认证费用与MOQ包含内置示例参数，实际合规和成本需独立核验；预算等个人约束来自用户确认。
+      </p>
       <nav className="onboarding-progress" aria-label="起步进度">
         {steps.map((label, i) => (
           <button
@@ -551,21 +554,58 @@ export function ProfilePage({
       <ProfileTable compact view={view} engine={engine} notify={notify} />
       <details className="surface advanced-profile" key={view.meta.id}>
         <summary>补充信息（可选）</summary>
-        <form onSubmit={(event) => {
-          event.preventDefault();
-          const data = new FormData(event.currentTarget);
-          const patch: Record<string, string | boolean> = {};
-          for (const key of ["city", "skills", "style", "excluded"])
-            patch[key] = String(data.get(key) || "").trim();
-          if (data.get("travel")) patch.travel = data.get("travel") === "yes";
-          engine.invoke("proposeProfile", patch);
-          notify("补充信息已暂存，请确认档案修改");
-        }}>
-          {[["city", "所在城市"], ["skills", "已有技能"], ["style", "产品偏好"], ["excluded", "想避开的产品"]].map(([key, label]) => (
-            <label key={key}>{label}<input name={key} defaultValue={view.state.pending?.profile?.[key] ?? (view.onboarding.known.includes(key) ? view.state.profile[key] : "")} maxLength={200} /></label>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            const data = new FormData(event.currentTarget);
+            const patch: Record<string, string | boolean> = {};
+            for (const key of ["city", "skills", "style", "excluded"])
+              patch[key] = String(data.get(key) || "").trim();
+            if (data.get("travel")) patch.travel = data.get("travel") === "yes";
+            engine.invoke("proposeProfile", patch);
+            notify("补充信息已暂存，请确认档案修改");
+          }}
+        >
+          {[
+            ["city", "所在城市"],
+            ["skills", "已有技能"],
+            ["style", "产品偏好"],
+            ["excluded", "想避开的产品"],
+          ].map(([key, label]) => (
+            <label key={key}>
+              {label}
+              <input
+                name={key}
+                defaultValue={
+                  view.state.pending?.profile?.[key] ??
+                  (view.onboarding.known.includes(key)
+                    ? view.state.profile[key]
+                    : "")
+                }
+                maxLength={200}
+              />
+            </label>
           ))}
-          <label>线下验厂<select name="travel" defaultValue={view.onboarding.known.includes("travel") ? (view.state.profile.travel ? "yes" : "no") : ""}><option value="">暂不填写</option><option value="yes">可以安排</option><option value="no">不方便</option></select></label>
-          <Button type="submit" size="sm">暂存补充信息</Button>
+          <label>
+            线下验厂
+            <select
+              name="travel"
+              defaultValue={
+                view.onboarding.known.includes("travel")
+                  ? view.state.profile.travel
+                    ? "yes"
+                    : "no"
+                  : ""
+              }
+            >
+              <option value="">暂不填写</option>
+              <option value="yes">可以安排</option>
+              <option value="no">不方便</option>
+            </select>
+          </label>
+          <Button type="submit" size="sm">
+            暂存补充信息
+          </Button>
         </form>
       </details>
       <div className="onboarding-action">

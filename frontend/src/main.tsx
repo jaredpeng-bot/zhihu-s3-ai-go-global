@@ -7,6 +7,7 @@ import "@fontsource/noto-sans-sc/chinese-simplified-400.css";
 import "./styles.css";
 import "./refinements.css";
 import "./onboarding.css";
+import "./workspaces-v3.css";
 import App from "./App";
 import { ErrorBoundary } from "./components/error-boundary";
 createRoot(document.getElementById("root")!).render(

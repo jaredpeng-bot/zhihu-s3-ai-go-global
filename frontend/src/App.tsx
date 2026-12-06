@@ -55,6 +55,18 @@ import {
   CustomerTable,
   Stage,
 } from "./components/customer-table";
+import {
+  CustomerWorkspace,
+  SupplierWorkspace,
+  OrderWorkspace,
+  OverviewV3,
+  MarketsV3,
+  EntityDetails,
+  QuoteComposer,
+  NotificationList,
+  type Entity,
+  type Actions,
+} from "./components/workspaces-v3";
 import { Copilot } from "./components/copilot";
 import { Onboarding, ProfilePage } from "./components/onboarding";
 import {
@@ -80,42 +92,32 @@ import {
 const navigation = [
   { id: "overview", label: "工作概览", en: "Overview", icon: LayoutDashboard },
   {
-    id: "onboarding",
-    label: "新手起步",
-    en: "Getting Started",
-    icon: ListChecks,
-  },
-  { id: "profile", label: "个人档案", en: "My Profile", icon: FileText },
-  { id: "markets", label: "市场情报", en: "Market Intelligence", icon: Globe2 },
-  { id: "leads", label: "线索发现", en: "Lead Discovery", icon: Target },
-  {
     id: "customers",
-    label: "客户管理",
-    en: "Customer Management",
+    label: "客户与发现",
+    en: "Customers & discovery",
     icon: Users,
   },
-  { id: "inquiry", label: "询盘中心", en: "Inquiry Center", icon: Inbox },
-  { id: "outreach", label: "邮件与触达", en: "Email & Outreach", icon: Mail },
   {
     id: "suppliers",
-    label: "供应商",
-    en: "Supplier Management",
+    label: "供应商与发现",
+    en: "Suppliers & discovery",
     icon: Building2,
   },
+  { id: "orders", label: "订单追踪", en: "Orders", icon: Wallet },
   {
-    id: "orders",
-    label: "报价与订单",
-    en: "Quotations & Orders",
-    icon: Wallet,
+    id: "markets",
+    label: "市场与选品",
+    en: "Markets & products",
+    icon: Globe2,
   },
-  { id: "logistics", label: "物流追踪", en: "Logistics Tracking", icon: Truck },
   { id: "analytics", label: "数据分析", en: "Analytics", icon: Activity },
+  { id: "profile", label: "个人档案", en: "My profile", icon: FileText },
 ];
 export default function App() {
   const frame = useRef<HTMLIFrameElement>(null);
   const [engine, setEngine] = useState<TradeEngine | null>(null),
     [view, setView] = useState<ProjectView | null>(null);
-  const [page, setPage] = useState("onboarding"),
+  const [page, setPage] = useState("overview"),
     [collapsed, setCollapsed] = useState(false),
     [mobileNav, setMobileNav] = useState(false),
     [copilot, setCopilot] = useState(() => innerWidth >= 1280),
@@ -132,12 +134,20 @@ export default function App() {
   const [form, setForm] = useState({
       name: "",
       contact: "",
-      country: "德国",
+      country: "",
       email: "",
-      category: "宠物用品",
+      category: "",
     }),
     [resumeCode, setResumeCode] = useState("");
   const [importBusy, setImportBusy] = useState(false);
+  const [entitySelection, setEntitySelection] = useState<Entity | null>(null),
+    [contextEntity, setContextEntity] = useState<Entity | null>(null),
+    [quoteCustomer, setQuoteCustomer] = useState<string | null>(null),
+    [supplierAdd, setSupplierAdd] = useState(false),
+    [focusRequest, setFocusRequest] = useState<{
+      role: string;
+      serial: number;
+    } | null>(null);
   const [term, setTerm] = useState<string | null>(null);
   const projectSeen = useRef<string | undefined>(undefined),
     initialPage = useRef(false);
@@ -153,30 +163,41 @@ export default function App() {
     () => (view ? normalizeCustomers(view.state) : []),
     [view],
   );
-  const isExample = storedCustomers.length === 0;
-  const customers = isExample ? sampleCustomers : storedCustomers;
+  const isExample = false;
+  const customers = storedCustomers;
   const activeCustomer = selected
     ? customers.find((c) => c.id === selected.id) || customers[0] || null
     : customers[0] || null;
   const current = navigation.find((n) => n.id === page) || {
-    label: "设置",
-    en: "Settings",
+    label: page === "onboarding" ? "新手起步" : "设置",
+    en: page === "onboarding" ? "Getting started" : "Settings",
     icon: Settings2,
   };
   const glossaryEntry = view?.glossary.find((item) => item.id === term);
-  const navigate = useCallback((id: string) => {
-    setPage(id);
-    setMobileNav(false);
-  }, []);
+  const navigate = useCallback(
+    (id: string) => {
+      setPage(id);
+      setEntitySelection(null);
+      setContextEntity(null);
+      setQuoteCustomer(null);
+      engine?.invoke("setContext", "global", "");
+      setMobileNav(false);
+    },
+    [engine],
+  );
   useLayoutEffect(() => {
     if (!view) return;
     if (!initialPage.current) {
       initialPage.current = true;
       if (view.state.customers.length || view.state.orders.length)
-        setPage("customers");
+        setPage("overview");
     }
     const id = view.meta.id;
     if (projectSeen.current && id && projectSeen.current !== id) {
+      setEntitySelection(null);
+      setContextEntity(null);
+      setQuoteCustomer(null);
+      setPage("overview");
       setSelected(null);
       setDetail(null);
       setNote("");
@@ -202,11 +223,73 @@ export default function App() {
         return;
       }
       if (!engine) return;
+      setEntitySelection(null);
+      setQuoteCustomer(null);
       engine.invoke("openWorkflow", nav, tab, id);
       setWorkflow(nav);
     },
     [engine, navigate],
   );
+  const focusCopilot = useCallback((role: string) => {
+    setEntitySelection(null);
+    setCopilot(true);
+    setFocusRequest({ role, serial: Date.now() });
+  }, []);
+  const openEntity = useCallback(
+    (item: Entity) => {
+      try {
+        engine?.invoke("openEntity", item.type, item.id);
+        setEntitySelection(item);
+        setContextEntity(item);
+        setQuoteCustomer(null);
+      } catch (e) {
+        notify((e as Error).message);
+      }
+    },
+    [engine, notify],
+  );
+  const startQuote = useCallback(
+    (id: string) => {
+      try {
+        engine?.invoke("startQuote", id);
+        setEntitySelection(null);
+        setQuoteCustomer(id);
+        setContextEntity({ type: "customer", id });
+      } catch (e) {
+        notify((e as Error).message);
+      }
+    },
+    [engine, notify],
+  );
+  const actions: Actions = {
+    open: openEntity,
+    quote: startQuote,
+    workflow: openWorkflow,
+    focus: focusCopilot,
+    notify,
+    go: navigate,
+  };
+  const firstEntry = !!view?.ready && !view.state.uiV2?.onboarding?.entryAnswered;
+  useEffect(() => {
+    const refresh = () => engine?.invoke("refreshView");
+    const interval = setInterval(refresh, 60000);
+    const visibility = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    const reminder = (event: Event) => {
+      const n = (event as CustomEvent).detail;
+      if (n.type === "global")
+        navigate(n.rule === "profile" ? "profile" : "markets");
+      else if (n.entityId) openEntity({ type: n.type, id: n.entityId });
+    };
+    document.addEventListener("visibilitychange", visibility);
+    window.addEventListener("trade:reminder", reminder);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", visibility);
+      window.removeEventListener("trade:reminder", reminder);
+    };
+  }, [engine, navigate, openEntity]);
   async function loadAuth() {
     try {
       const r = await fetch("/api/auth/me", { credentials: "same-origin" });
@@ -260,7 +343,7 @@ export default function App() {
   function persistCustomer(customer: Customer) {
     if (!engine) return;
     if (isExample) {
-      sampleCustomers.forEach((c) => engine.invoke("addCustomer", c));
+      throw Error("示例只读，不导入当前项目");
       return;
     }
     if (!storedCustomers.some((c) => c.id === customer.id))
@@ -285,13 +368,8 @@ export default function App() {
     setNote(customer.note || "");
   }, []);
   async function loadDemo() {
-    if (
-      storedCustomers.some((c) => !c.sample) &&
-      !confirm("当前工作区包含用户录入资料。载入示例将替换当前进度，是否继续？")
-    )
-      return;
-    engine?.invoke("loadDemo", sampleCustomers);
-    notify("已载入虚构示例工作区，未连接实时商业数据");
+    navigate("customers");
+    notify("请使用客户页的只读示例预览，不会替换当前项目");
   }
   function addCustomer() {
     if (!form.name.trim()) return;
@@ -304,7 +382,7 @@ export default function App() {
       stage: "new",
       score: 0,
       lastActivity: new Date().toISOString().slice(0, 10),
-      owner: "DC",
+      owner: "未分配",
       sample: false,
     };
     engine?.invoke("addCustomer", customer);
@@ -312,9 +390,9 @@ export default function App() {
     setForm({
       name: "",
       contact: "",
-      country: "德国",
+      country: "",
       email: "",
-      category: "宠物用品",
+      category: "",
     });
     setSelected(customer);
     notify("客户已添加并保存到当前项目");
@@ -354,7 +432,7 @@ export default function App() {
           stage: "new",
           score: 0,
           lastActivity: new Date().toISOString().slice(0, 10),
-          owner: "DC",
+          owner: "未分配",
           sample: false,
         });
         count++;
@@ -422,7 +500,7 @@ export default function App() {
                 </Dropdown.Item>
                 <Dropdown.Item className="dropdown-item" onSelect={loadDemo}>
                   <BookOpen size={14} />
-                  载入示例工作区
+                  查看只读示例
                 </Dropdown.Item>
                 <Dropdown.Separator className="dropdown-separator" />
                 <Dropdown.Item
@@ -492,9 +570,9 @@ export default function App() {
             <i className="notification-dot" />
           </button>
           <div className="sidebar-user">
-            <span className="user-avatar">{auth?.user?.name?.[0] || "董"}</span>
+            <span className="user-avatar">{auth?.user?.name?.[0] || "访"}</span>
             <span>
-              <b>{auth?.user?.name || "董子晨"}</b>
+              <b>{auth?.user?.name || "访客"}</b>
               <small>{auth?.user ? "已登录账号" : "个人工作空间"}</small>
             </span>
             <Dropdown.Root>
@@ -570,7 +648,7 @@ export default function App() {
               onClick={() => setCopilot((v) => !v)}
             >
               <Sparkles />
-              Copilot{copilot ? <ChevronDown /> : <PanelRightOpen />}
+              AI 团队{copilot ? <ChevronDown /> : <PanelRightOpen />}
             </Button>
           </div>
         </header>
@@ -607,51 +685,9 @@ export default function App() {
                 }
               </p>
             </div>
-            <div className="page-heading-actions">
-              {page === "customers" || page === "leads" ? (
-                <>
-                  {page === "leads" && (
-                    <Button onClick={() => openWorkflow("acquire", "b2b")}>
-                      <Search />
-                      探索线索
-                    </Button>
-                  )}
-                  <Button
-                    onClick={() => importInput.current?.click()}
-                    disabled={importBusy}
-                  >
-                    {importBusy ? (
-                      <Loader2 className="spin" />
-                    ) : (
-                      <ArrowDownToLine />
-                    )}
-                    导入
-                  </Button>
-                  <Button variant="default" onClick={() => setAddOpen(true)}>
-                    <Plus />
-                    添加客户
-                  </Button>
-                </>
-              ) : page === "orders" ? (
-                <Button
-                  variant="default"
-                  onClick={() => openWorkflow("business", "quote")}
-                >
-                  <Plus />
-                  创建报价
-                </Button>
-              ) : page === "suppliers" ? (
-                <Button
-                  variant="default"
-                  onClick={() => openWorkflow("supplier", "compare")}
-                >
-                  <Plus />
-                  添加供应商
-                </Button>
-              ) : null}
-            </div>
+            <div className="page-heading-actions" />
           </div>
-          {!view ? (
+          {!view || !view.ready ? (
             <div className="workspace-loading" role="status">
               <Loader2 className="spin" />
               <h3>正在载入你的工作空间…</h3>
@@ -659,230 +695,274 @@ export default function App() {
             </div>
           ) : (
             <>
-              {(page === "customers" || page === "leads") && (
+              {firstEntry ? (
+                <section className="surface entry-gate">
+                  <span className="eyebrow">WELCOME TO ZHIHAI</span>
+                  <h2>你是第一次做外贸吗？</h2>
+                  <p>
+                    新手从个人条件出发完成起步；有经验可以直接进入工作概览。
+                  </p>
+                  <Button
+                    variant="default"
+                    onClick={() => {
+                      engine?.invoke("entryAnswer", "new");
+                      navigate("onboarding");
+                      focusCopilot("planner");
+                    }}
+                  >
+                    是，带我完成起步
+                  </Button>
+                  <Button
+                    onClick={() => {
+                      engine?.invoke("entryAnswer", "experienced");
+                      navigate("overview");
+                    }}
+                  >
+                    已有经验 / 跳过
+                  </Button>
+                  <small>
+                    可随时在设置继续起步；跳过说明不会绕过报价核验。
+                  </small>
+                </section>
+              ) : (
                 <>
-                  <div className="data-notice">
-                    <span className="demo-indicator" />
-                    <span>
-                      {isExample
-                        ? "示例视图"
-                        : customers.every((c) => c.sample)
-                          ? "示例工作区"
-                          : "当前项目"}
-                    </span>
-                    <span className="notice-detail">
-                      {isExample
-                        ? "以下公司与联系人均为虚构示例。添加或导入你的客户开始工作。"
-                        : "客户资料来自当前项目，示例记录已单独标记。"}
-                    </span>
-                    {isExample && (
-                      <button onClick={loadDemo}>
-                        使用示例工作区
-                        <ArrowRight size={12} />
-                      </button>
-                    )}
-                  </div>
-                  <CustomerTable
-                    customers={customers}
-                    onSelect={selectCustomer}
-                    onAdd={() => setAddOpen(true)}
-                    onBulk={bulk}
-                    onStage={setStage}
-                    notify={notify}
-                    savedViews={view.state.uiV2?.savedViews || []}
-                    onSaveViews={(views) => engine?.invoke("saveViews", views)}
-                  />
-                </>
-              )}
-              {page === "onboarding" && engine && (
-                <Onboarding
-                  view={view}
-                  engine={engine}
-                  notify={notify}
-                  openSupplier={() => openWorkflow("supplier", "compare")}
-                  onStepChat={() => setCopilot(true)}
-                />
-              )}
-              {page === "profile" && engine && (
-                <ProfilePage
-                  view={view}
-                  engine={engine}
-                  notify={notify}
-                  onPlanning={() => navigate("onboarding")}
-                />
-              )}
-              {page === "overview" && (
-                <Overview
-                  view={view}
-                  customers={storedCustomers}
-                  open={openWorkflow}
-                  setPage={navigate}
-                />
-              )}
-              {page === "markets" && engine && (
-                <Markets
-                  view={view}
-                  engine={engine}
-                  open={openWorkflow}
-                  notify={notify}
-                />
-              )}
-              {[
-                "suppliers",
-                "orders",
-                "logistics",
-                "inquiry",
-                "outreach",
-              ].includes(page) && (
-                <OperationalPage
-                  page={page}
-                  view={view}
-                  customers={storedCustomers}
-                  open={openWorkflow}
-                />
-              )}
-              {page === "analytics" && (
-                <Analytics view={view} customers={storedCustomers} />
-              )}
-              {page === "settings" && (
-                <div className="settings-layout">
-                  <section className="settings-section">
-                    <h3>项目与数据</h3>
-                    <p>
-                      数据先保存在本机，并通过现有 ProjectStore
-                      同步。项目码可恢复完整工作进度，请勿公开分享。
-                    </p>
-                    <div className="settings-row">
-                      <span>保存状态</span>
-                      <span className="subtle-status">{view.status}</span>
-                      <Button size="sm" onClick={() => engine?.invoke("save")}>
-                        重新同步
-                      </Button>
-                    </div>
-                    {view.remoteAvailable ? (
-                      <label className="field-label">
-                        当前项目码
-                        <div className="input-with-action">
-                          <input
-                            readOnly
-                            value={view.meta.code || "服务暂不可用"}
-                          />
+                  {page === "customers" && engine && (
+                    <CustomerWorkspace
+                      key={view.meta.id}
+                      view={view}
+                      engine={engine}
+                      customers={customers}
+                      actions={actions}
+                      onAdd={() => setAddOpen(true)}
+                      onImport={() => importInput.current?.click()}
+                    />
+                  )}
+                  {page === "suppliers" && (
+                    <SupplierWorkspace
+                      view={view}
+                      actions={actions}
+                      onAdd={() => setSupplierAdd(true)}
+                    />
+                  )}
+                  {page === "orders" && (
+                    <OrderWorkspace
+                      view={view}
+                      actions={actions}
+                      customers={customers}
+                    />
+                  )}
+                  {page === "overview" && (
+                    <OverviewV3
+                      view={view}
+                      engine={engine || undefined}
+                      actions={actions}
+                    />
+                  )}
+                  {page === "markets" && engine && (
+                    <MarketsV3 view={view} engine={engine} actions={actions} />
+                  )}
+                  {page === "profile" && engine && (
+                    <ProfilePage
+                      view={view}
+                      engine={engine}
+                      notify={notify}
+                      onPlanning={() => navigate("markets")}
+                    />
+                  )}
+                  {page === "onboarding" && engine && (
+                    <Onboarding
+                      view={view}
+                      engine={engine}
+                      notify={notify}
+                      openSupplier={() => navigate("suppliers")}
+                      onStepChat={() => focusCopilot("planner")}
+                    />
+                  )}
+                  {page === "analytics" && (
+                    <Analytics
+                      view={view}
+                      customers={customers.filter((c) => !c.sample)}
+                    />
+                  )}
+                  {page === "settings" && (
+                    <div className="settings-layout">
+                      <section className="settings-section">
+                        <h3>项目与数据</h3>
+                        <Button
+                          variant="default"
+                          onClick={() => navigate("onboarding")}
+                        >
+                          {view.state.uiV2?.onboarding?.completedAt
+                            ? "重新进入起步"
+                            : "继续新手起步"}
+                        </Button>
+                        <p>
+                          数据先保存在本机，并通过现有 ProjectStore
+                          同步。项目码可恢复完整工作进度，请勿公开分享。
+                        </p>
+                        <div className="settings-row">
+                          <span>保存状态</span>
+                          <span className="subtle-status">{view.status}</span>
                           <Button
-                            onClick={() => {
-                              if (view.meta.code)
-                                navigator.clipboard
-                                  .writeText(view.meta.code)
-                                  .then(() => notify("项目码已复制"))
-                                  .catch(() =>
-                                    notify("复制失败，请手动选择项目码复制"),
-                                  );
-                            }}
-                            disabled={!view.meta.code}
+                            size="sm"
+                            onClick={() => engine?.invoke("save")}
                           >
-                            复制
+                            重新同步
                           </Button>
                         </div>
-                      </label>
-                    ) : (
-                      <p className="data-footnote" role="status">
-                        远端暂不可用，项目码已隐藏；当前进度仍保存在本机，恢复后自动补传。
-                      </p>
-                    )}
-                    <label className="field-label">
-                      恢复其他项目
-                      <div className="input-with-action">
-                        <input
-                          aria-label="恢复项目码"
-                          placeholder="输入 6 位项目码"
-                          maxLength={6}
-                          value={resumeCode}
-                          onChange={(e) =>
-                            setResumeCode(e.target.value.toUpperCase())
-                          }
-                        />
-                        <Button
-                          disabled={resumeCode.length !== 6}
-                          onClick={() => engine?.invoke("resume", resumeCode)}
-                        >
-                          恢复项目
+                        {view.remoteAvailable ? (
+                          <label className="field-label">
+                            当前项目码
+                            <div className="input-with-action">
+                              <input
+                                readOnly
+                                value={view.meta.code || "服务暂不可用"}
+                              />
+                              <Button
+                                onClick={() => {
+                                  if (view.meta.code)
+                                    navigator.clipboard
+                                      .writeText(view.meta.code)
+                                      .then(() => notify("项目码已复制"))
+                                      .catch(() =>
+                                        notify(
+                                          "复制失败，请手动选择项目码复制",
+                                        ),
+                                      );
+                                }}
+                                disabled={!view.meta.code}
+                              >
+                                复制
+                              </Button>
+                            </div>
+                          </label>
+                        ) : (
+                          <p className="data-footnote" role="status">
+                            远端暂不可用，项目码已隐藏；当前进度仍保存在本机，恢复后自动补传。
+                          </p>
+                        )}
+                        <label className="field-label">
+                          恢复其他项目
+                          <div className="input-with-action">
+                            <input
+                              aria-label="恢复项目码"
+                              placeholder="输入 6 位项目码"
+                              maxLength={6}
+                              value={resumeCode}
+                              onChange={(e) =>
+                                setResumeCode(e.target.value.toUpperCase())
+                              }
+                            />
+                            <Button
+                              disabled={resumeCode.length !== 6}
+                              onClick={() =>
+                                engine?.invoke("resume", resumeCode)
+                              }
+                            >
+                              恢复项目
+                            </Button>
+                          </div>
+                        </label>
+                      </section>
+                      <section className="settings-section">
+                        <h3>个人资料与账号</h3>
+                        <p>
+                          预算、时间与供应链约束会影响选品和市场匹配。现有账号使用
+                          Cookie 登录，前端不保存访问令牌。
+                        </p>
+                        <Button onClick={() => openWorkflow("profile")}>
+                          编辑个人档案
+                          <ArrowUpRight />
                         </Button>
-                      </div>
-                    </label>
-                  </section>
-                  <section className="settings-section">
-                    <h3>个人资料与账号</h3>
-                    <p>
-                      预算、时间与供应链约束会影响选品和市场匹配。现有账号使用
-                      Cookie 登录，前端不保存访问令牌。
-                    </p>
-                    <Button onClick={() => openWorkflow("profile")}>
-                      编辑个人档案
-                      <ArrowUpRight />
-                    </Button>
-                    {auth?.oauth_enabled &&
-                      (auth.user ? (
-                        <Button
-                          onClick={async () => {
-                            try {
-                              await engine?.invoke("logout");
-                              await loadAuth();
-                              notify("已退出登录");
-                            } catch {
-                              notify("退出失败，请稍后重试");
-                            }
-                          }}
-                        >
-                          退出 @{auth.user.name}
-                        </Button>
-                      ) : (
-                        <Button
-                          onClick={async () => {
-                            try {
-                              const r = await fetch("/api/auth/me", {
-                                credentials: "same-origin",
-                              });
-                              if (!r.ok) throw Error();
-                              const state = await r.json();
-                              if (!state.oauth_enabled) throw Error();
-                              await engine?.invoke("save");
-                              location.assign("/api/auth/zhihu/start");
-                            } catch {
-                              setAuth(null);
-                              notify("登录暂不可用，当前本地进度已保留");
-                            }
-                          }}
-                        >
-                          知乎登录
-                        </Button>
-                      ))}
-                  </section>
-                  <section className="settings-section">
-                    <h3>业务工具与使用说明</h3>
-                    <p>
-                      客户表格支持搜索、筛选、排序、显示列、阶段编辑和批量操作。快捷键
-                      Ctrl / ⌘ K 搜索；Shift + Enter 在 AI 输入中换行。
-                    </p>
-                    <div className="settings-tools">
-                      <Button onClick={() => openWorkflow("facts")}>
-                        事实库
-                        <ArrowUpRight />
-                      </Button>
-                      <Button onClick={() => openWorkflow("wiki")}>
-                        外贸术语与参考
-                        <ArrowUpRight />
-                      </Button>
-                      <Button onClick={() => openWorkflow("channels")}>
-                        渠道管理
-                        <ArrowUpRight />
-                      </Button>
-                      <Button onClick={() => openWorkflow("team")}>
-                        多角色协作
-                        <ArrowUpRight />
-                      </Button>
-                      <Button onClick={loadDemo}>载入示例资料</Button>
+                        {(auth?.user ||
+                          import.meta.env.VITE_ENABLE_OAUTH === "true") &&
+                          auth?.oauth_enabled &&
+                          (auth.user ? (
+                            <Button
+                              onClick={async () => {
+                                try {
+                                  await engine?.invoke("logout");
+                                  await loadAuth();
+                                  notify("已退出登录");
+                                } catch {
+                                  notify("退出失败，请稍后重试");
+                                }
+                              }}
+                            >
+                              退出 @{auth.user.name}
+                            </Button>
+                          ) : (
+                            <Button
+                              onClick={async () => {
+                                try {
+                                  const r = await fetch("/api/auth/me", {
+                                    credentials: "same-origin",
+                                  });
+                                  if (!r.ok) throw Error();
+                                  const state = await r.json();
+                                  if (!state.oauth_enabled) throw Error();
+                                  await engine?.invoke("save");
+                                  location.assign("/api/auth/zhihu/start");
+                                } catch {
+                                  setAuth(null);
+                                  notify("登录暂不可用，当前本地进度已保留");
+                                }
+                              }}
+                            >
+                              知乎登录
+                            </Button>
+                          ))}
+                      </section>
+                      <section className="settings-section">
+                        <h3>业务工具与使用说明</h3>
+                        <p>
+                          客户表格支持搜索、筛选、排序、显示列、阶段编辑和批量操作。快捷键
+                          Ctrl / ⌘ K 搜索；Shift + Enter 在 AI 输入中换行。
+                        </p>
+                        <div className="settings-tools">
+                          <Button onClick={() => openWorkflow("facts")}>
+                            事实库
+                            <ArrowUpRight />
+                          </Button>
+                          <Button onClick={() => openWorkflow("wiki")}>
+                            外贸术语与参考
+                            <ArrowUpRight />
+                          </Button>
+                          <Button onClick={() => openWorkflow("channels")}>
+                            渠道管理
+                            <ArrowUpRight />
+                          </Button>
+                          <Button onClick={() => openWorkflow("team")}>
+                            多角色协作
+                            <ArrowUpRight />
+                          </Button>
+                          <Button onClick={loadDemo}>查看只读示例</Button>
+                          <Button
+                            onClick={() => {
+                              const data = engine?.invoke("recoveryDraft");
+                              if (!data) {
+                                notify("没有冲突草稿");
+                                return;
+                              }
+                              const url = URL.createObjectURL(
+                                new Blob([JSON.stringify(data, null, 2)], {
+                                  type: "application/json",
+                                }),
+                              );
+                              const a = document.createElement("a");
+                              a.href = url;
+                              a.download = "zhihai-recovery.json";
+                              a.click();
+                              URL.revokeObjectURL(url);
+                            }}
+                          >
+                            导出冲突草稿
+                          </Button>
+                        </div>
+                      </section>
                     </div>
-                  </section>
-                </div>
+                  )}
+                </>
               )}
             </>
           )}
@@ -899,142 +979,114 @@ export default function App() {
         <Copilot
           engine={engine}
           view={view}
-          customer={
-            ["customers", "leads"].includes(page) ? activeCustomer : null
-          }
           page={page}
+          context={contextEntity}
+          focusRequest={focusRequest}
           onClose={() => setCopilot(false)}
-          onCustomer={() => {
-            if (activeCustomer && ["customers", "leads"].includes(page))
-              selectCustomer(activeCustomer);
-            else navigate("profile");
-          }}
-          notify={notify}
+          onContext={() =>
+            contextEntity ? openEntity(contextEntity) : navigate("profile")
+          }
           onTerm={setTerm}
+          notify={notify}
         />
       )}
 
-      <Sheet open={!!detail} onOpenChange={(open) => !open && setDetail(null)}>
-        <SheetContent title="客户详情">
-          {detail && (
-            <div className="customer-detail">
-              <div className="detail-company">
-                <CompanyAvatar name={detail.name} large />
-                <h2>{detail.name}</h2>
-                <p>{detail.domain}</p>
-                <div>
-                  <Stage stage={detail.stage} />
-                  {detail.sample && (
-                    <span className="tiny-label">虚构示例</span>
-                  )}
-                </div>
-              </div>
-              <div className="detail-action-row">
-                <Button
-                  variant="default"
-                  onClick={() => {
-                    setSelected(detail);
-                    setCopilot(true);
-                    setDetail(null);
-                    notify("已将此客户关联到 Copilot，可生成邮件草稿");
-                  }}
-                >
-                  <Sparkles />
-                  AI 研究与草稿
-                </Button>
-                <Button
-                  onClick={() => {
-                    persistCustomer(detail);
-                    engine?.invoke("pickCustomer", detail.id);
-                    setDetail(null);
-                    openWorkflow("business", "trace");
-                  }}
-                >
-                  业务记录
-                  <ArrowUpRight />
-                </Button>
-              </div>
-              <div className="detail-tabs">
-                <span className="active">概览</span>
-                <button
-                  onClick={() => {
-                    setSelected(detail);
-                    setCopilot(true);
-                    setDetail(null);
-                  }}
-                >
-                  AI 协作
-                </button>
-              </div>
-              <dl className="record-properties">
-                {[
-                  ["国家 / 地区", detail.country + " · " + detail.city],
-                  ["联系人", detail.contact],
-                  ["邮箱", detail.email || "待补充"],
-                  ["产品兴趣", detail.category],
-                  ["负责人", "董子晨"],
-                  [
-                    "资料来源",
-                    detail.sample ? "虚构国际贸易示例" : "用户手动录入 / 导入",
-                  ],
-                ].map(([label, value]) => (
-                  <div key={label}>
-                    <dt>{label}</dt>
-                    <dd>{value}</dd>
-                  </div>
-                ))}
-              </dl>
-              <div className="detail-section">
-                <h3>客户备注</h3>
-                <textarea
-                  aria-label="客户备注"
-                  placeholder="记录已确认的信息、需求与下次跟进事项…"
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                />
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    persistCustomer(detail);
-                    engine?.invoke("updateCustomer", detail.id, { note });
-                    notify("备注已保存");
-                  }}
-                >
-                  保存备注
-                </Button>
-              </div>
-              <div className="detail-section">
-                <h3>活动时间线</h3>
-                <div className="activity">
-                  <span className="activity-dot" />
-                  <div>
-                    <b>资料已整理</b>
-                    <p>
-                      {detail.sample
-                        ? "当前展示为示例档案，尚未进行真实客户背景验证。"
-                        : "资料由当前工作区录入，外部信息需独立核验。"}
-                    </p>
-                    <small>{detail.lastActivity}</small>
-                  </div>
-                </div>
-                {view?.state.logs
-                  .filter((log: any) => log.action.includes(detail.name))
-                  .slice(0, 5)
-                  .map((log: any, i: number) => (
-                    <div className="activity" key={i}>
-                      <span className="activity-dot" />
-                      <div>
-                        <b>{log.actor}</b>
-                        <p>{log.action}</p>
-                        <small>
-                          {log.date} {log.time}
-                        </small>
-                      </div>
-                    </div>
-                  ))}
-              </div>
-            </div>
+      <Sheet
+        open={!!entitySelection}
+        onOpenChange={(open) => {
+          if (!open) {
+            setEntitySelection(null);
+            setContextEntity(null);
+            engine?.invoke("setContext", "global", "");
+          }
+        }}
+      >
+        <SheetContent
+          title={
+            entitySelection?.type === "customer"
+              ? "客户详情"
+              : entitySelection?.type === "supplier"
+                ? "供应商详情"
+                : "订单详情"
+          }
+        >
+          {entitySelection && view && engine && (
+            <EntityDetails
+              key={entitySelection.type + entitySelection.id}
+              selection={entitySelection}
+              view={view}
+              engine={engine}
+              actions={actions}
+            />
           )}
+        </SheetContent>
+      </Sheet>
+      <Sheet
+        open={!!quoteCustomer}
+        onOpenChange={(open) => {
+          if (!open) {
+            setQuoteCustomer(null);
+            setContextEntity(null);
+            engine?.invoke("setContext", "global", "");
+          }
+        }}
+      >
+        <SheetContent title="报价草稿">
+          {quoteCustomer && view && engine && (
+            <QuoteComposer
+              key={quoteCustomer}
+              id={quoteCustomer}
+              view={view}
+              engine={engine}
+              actions={actions}
+              onDone={() => setQuoteCustomer(null)}
+            />
+          )}
+        </SheetContent>
+      </Sheet>
+      <Sheet open={supplierAdd} onOpenChange={setSupplierAdd}>
+        <SheetContent title="添加供应商">
+          <form
+            className="customer-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              try {
+                engine?.invoke(
+                  "addSupplier",
+                  Object.fromEntries(new FormData(e.currentTarget)),
+                );
+                setSupplierAdd(false);
+                notify("供应商已保存");
+              } catch (error) {
+                notify((error as Error).message);
+              }
+            }}
+          >
+            {[
+              ["name", "供应商名称"],
+              ["belt", "所在地"],
+              ["price", "单价（未知留空）"],
+              ["moq", "MOQ（未知留空）"],
+              ["source", "资料来源"],
+              ["cert", "合规状态"],
+            ].map(([id, label]) => (
+              <label key={id}>
+                {label}
+                <input
+                  name={id}
+                  aria-label={label}
+                  required={id === "name"}
+                  type={["price", "moq"].includes(id) ? "number" : "text"}
+                  step="any"
+                  min="0"
+                  maxLength={300}
+                />
+              </label>
+            ))}
+            <Button type="submit" variant="default">
+              保存供应商
+            </Button>
+          </form>
         </SheetContent>
       </Sheet>
       <Sheet open={addOpen} onOpenChange={setAddOpen}>
@@ -1071,6 +1123,7 @@ export default function App() {
                 value={form.country}
                 onChange={(e) => setForm({ ...form, country: e.target.value })}
               >
+                <option value="">待补充</option>
                 {Object.keys(countryCodes).map((c) => (
                   <option key={c}>{c}</option>
                 ))}
@@ -1088,22 +1141,27 @@ export default function App() {
         </SheetContent>
       </Sheet>
       <Sheet open={notifications} onOpenChange={setNotifications}>
-        <SheetContent title="通知与活动">
-          <div className="notification-list">
-            <p className="muted">当前项目的最近操作记录</p>
-            {view?.state.logs.slice(0, 12).map((log: any, i: number) => (
-              <div className="activity" key={i}>
-                <span className="activity-dot" />
-                <div>
-                  <b>{log.actor}</b>
-                  <p>{log.action}</p>
-                  <small>
-                    {log.date} {log.time}
-                  </small>
-                </div>
-              </div>
-            ))}
-          </div>
+        <SheetContent title="总管提醒">
+          {view && (
+            <div className="customer-form">
+              <p>已读不等于完成；业务条件解除后提醒消失。</p>
+              <NotificationList
+                view={view}
+                engine={engine || undefined}
+                actions={{
+                  ...actions,
+                  go: (p) => {
+                    setNotifications(false);
+                    navigate(p);
+                  },
+                  open: (e) => {
+                    setNotifications(false);
+                    openEntity(e);
+                  },
+                }}
+              />
+            </div>
+          )}
         </SheetContent>
       </Sheet>
       <Dialog.Root open={command} onOpenChange={setCommand}>
@@ -1145,7 +1203,7 @@ export default function App() {
                       value={c.name + " " + c.country}
                       onSelect={() => {
                         navigate("customers");
-                        selectCustomer(c);
+                        openEntity({ type: "customer", id: c.id });
                         setCommand(false);
                       }}
                     >
@@ -1163,7 +1221,7 @@ export default function App() {
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
-      <Sheet open={authConfirm} onOpenChange={setAuthConfirm}>
+      <Sheet open={authConfirm && !!view?.ready} onOpenChange={setAuthConfirm}>
         <SheetContent
           title={"以 @" + (auth?.pending?.name || "账号") + " 继续"}
         >
@@ -1174,7 +1232,12 @@ export default function App() {
             <Button
               variant="default"
               onClick={async () => {
-                await engine?.invoke("confirmAuth", "link_current");
+                try {
+                  await engine?.invoke("confirmAuth", "link_current");
+                } catch (e) {
+                  notify((e as Error).message);
+                  return;
+                }
                 setAuthConfirm(false);
                 loadAuth();
               }}
@@ -1184,7 +1247,12 @@ export default function App() {
             <Button
               onClick={async () => {
                 if (confirm("将替换当前本地进度，确定载入吗？")) {
-                  await engine?.invoke("confirmAuth", "load_existing");
+                  try {
+                    await engine?.invoke("confirmAuth", "load_existing");
+                  } catch (e) {
+                    notify((e as Error).message);
+                    return;
+                  }
                   setAuthConfirm(false);
                   loadAuth();
                 }
@@ -1194,7 +1262,12 @@ export default function App() {
             </Button>
             <Button
               onClick={async () => {
-                await engine?.invoke("confirmAuth", "cancel");
+                try {
+                  await engine?.invoke("confirmAuth", "cancel");
+                } catch (e) {
+                  notify((e as Error).message);
+                  return;
+                }
                 setAuthConfirm(false);
               }}
             >

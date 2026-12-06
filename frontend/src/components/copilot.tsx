@@ -1,141 +1,119 @@
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowUp,
-  ArrowUpRight,
-  ChevronDown,
   ChevronRight,
-  FileText,
+  Loader2,
   PanelRightClose,
   Plus,
   Sparkles,
-  Target,
-  TrendingUp,
-  Mail,
-  Check,
-  Loader2,
 } from "lucide-react";
 import { Button } from "./ui/button";
 import { TextBlock } from "./text-block";
-import type { Customer } from "../data";
-import type { Citation, TradeEngine, ProjectView } from "../engine";
-interface Message {
-  text: string;
-  user?: boolean;
-  mode?: string;
-  citations?: Citation[];
-}
-const safeUrl = (s: string) => {
-  try {
-    const u = new URL(s);
-    return ["http:", "https:"].includes(u.protocol) ? u.href : "";
-  } catch {
-    return "";
-  }
+import type { ProjectView, TradeEngine } from "../engine";
+import type { Entity } from "./workspaces-v3";
+const roles = [
+  ["planner", "规划师"],
+  ["ops", "运营"],
+  ["sales", "业务员"],
+  ["boss", "总管"],
+];
+const defaults: Record<string, string> = {
+  onboarding: "planner",
+  profile: "planner",
+  markets: "planner",
+  customers: "ops",
+  suppliers: "sales",
+  orders: "sales",
 };
 export function Copilot({
   engine,
   view,
-  customer,
   page,
+  context,
   onClose,
-  onCustomer,
-  notify,
   onTerm,
+  onContext,
+  focusRequest,
+  notify,
 }: {
   engine: TradeEngine | null;
   view: ProjectView | null;
-  customer: Customer | null;
   page: string;
+  context: Entity | null;
   onClose: () => void;
-  onCustomer: () => void;
-  notify: (text: string) => void;
   onTerm: (id: string) => void;
+  onContext: () => void;
+  focusRequest: { role: string; serial: number } | null;
+  notify: (s: string) => void;
 }) {
-  const [input, setInput] = useState(""),
-    [busy, setBusy] = useState(false),
-    [threads, setThreads] = useState<Record<string, Message[]>>({});
+  const [preferences, setPreferences] = useState<Record<string, string>>({}),
+    [drafts, setDrafts] = useState<Record<string, string>>({}),
+    [busy, setBusy] = useState<Record<string, boolean>>({}),
+    [newReply, setNewReply] = useState(false);
   const role =
-    page === "markets" || page === "onboarding" || page === "profile"
-      ? "planner"
-      : page === "outreach"
-        ? "ops"
-        : page === "inquiry" || page === "leads"
-          ? "sales"
-          : "boss";
-  const key =
-    (view?.meta.id || "local") +
-    ":" +
-    (view?.state.currentProductId || "current") +
-    ":" +
-    role +
-    ":" +
-    page +
-    ":" +
-    (customer?.id || "workspace");
-  const planning = role === "planner" && !customer;
-  const roomId = customer
-    ? "g-v2-" + role + "-" + customer.id
-    : role === "ops"
-      ? "biz"
-      : role;
-  const storedMessages: Message[] = (
-    role === "planner" && !customer
+      preferences[page] || (context ? "sales" : defaults[page]) || "boss",
+    type = context?.type || "global",
+    id = context?.id || "";
+  const key = JSON.stringify([view?.meta.id || "local", type, id, role]);
+  const body = useRef<HTMLDivElement>(null),
+    input = useRef<HTMLTextAreaElement>(null),
+    follow = useRef(true),
+    positions = useRef<Record<string, number>>({});
+  const roomId = "v3:" + JSON.stringify([type, id, role]);
+  const messages =
+    role === "planner" && type === "global"
       ? view?.state.memory.dialogue_history || []
-      : view?.state.rooms.find((r: any) => r.id === roomId)?.messages || []
-  ).map((m: any) => ({
-    text: m.text,
-    user: m.actor === "user",
-    mode: m.mode,
-    citations: m.citations,
-  }));
-  const messages = planning ? storedMessages : threads[key] || storedMessages;
-  const context = useRef(key),
-    end = useRef<HTMLDivElement>(null);
-  context.current = key;
+      : view?.state.rooms.find((r: any) => r.id === roomId)?.messages || [];
+  const object = context
+    ? (context.type === "customer"
+        ? view?.state.customers
+        : context.type === "supplier"
+          ? view?.state.suppliers
+          : view?.state.orders
+      )?.find((x: any) => x.id === context.id)
+    : null;
   useEffect(() => {
-    end.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }, [messages.length, busy]);
-  async function send(text = input) {
-    if (!text.trim() || busy || !engine) return;
+    if (!focusRequest) return;
+    setPreferences((p) => ({ ...p, [page]: focusRequest.role }));
+    requestAnimationFrame(() => input.current?.focus());
+  }, [focusRequest]);
+  useEffect(() => {
+    setNewReply(false);
+    requestAnimationFrame(() => {
+      const el = body.current;
+      if (!el) return;
+      el.scrollTop = positions.current[key] ?? el.scrollHeight;
+      follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 100;
+    });
+  }, [key]);
+  useEffect(() => {
+    if (follow.current)
+      requestAnimationFrame(() => {
+        if (body.current) body.current.scrollTop = body.current.scrollHeight;
+      });
+    else if (messages.length) setNewReply(true);
+  }, [key, messages.length, busy[key]]);
+  async function send(text = drafts[key] || "") {
+    if (!text.trim() || busy[key] || !engine) return;
     const captured = key;
-    setInput("");
-    setBusy(true);
-    setThreads((t) => ({
-      ...t,
-      [captured]: [...(t[captured] || storedMessages), { text, user: true }],
-    }));
+    setDrafts((d) => ({ ...d, [captured]: "" }));
+    setBusy((b) => ({ ...b, [captured]: true }));
+    follow.current = true;
     try {
-      const result = await engine.invoke("chat", role, text, customer);
-      setThreads((t) => ({
-        ...t,
-        [captured]: [
-          ...(t[captured] || []),
-          {
-            text: result.reply,
-            mode: result.mode,
-            citations: result.citations,
-          },
-        ],
-      }));
-    } catch {
-      setThreads((t) => ({
-        ...t,
-        [captured]: [
-          ...(t[captured] || []),
-          { text: "暂时无法完成请求，请保留当前资料后重试。", mode: "offline" },
-        ],
-      }));
+      await engine.invoke("chat", role, text, context);
+    } catch (e) {
+      notify((e as Error).message);
     } finally {
-      setBusy(false);
+      setBusy((b) => ({ ...b, [captured]: false }));
     }
   }
   return (
-    <aside className="copilot" aria-label="上下文 AI 助手">
+    <aside className="copilot" aria-label="上下文 AI 团队">
       <header className="copilot-header">
         <span className="copilot-logo">
           <Sparkles size={16} />
         </span>
-        <strong>{planning ? "规划师" : "知海 Copilot"}</strong>
+        <strong>AI 团队</strong>
         <button
           className="icon-button"
           aria-label="收起 AI 助手"
@@ -144,239 +122,186 @@ export function Copilot({
           <PanelRightClose size={17} />
         </button>
       </header>
+      <nav className="ai-role-tabs" aria-label="AI 角色">
+        {roles.map(([id, label]) => (
+          <button
+            key={id}
+            aria-pressed={role === id}
+            className={role === id ? "active" : ""}
+            onClick={() => setPreferences((p) => ({ ...p, [page]: id }))}
+          >
+            {label}
+            {id === "boss" && !!view?.notifications.length && (
+              <small>{view.notifications.filter((n) => !n.read).length}</small>
+            )}
+          </button>
+        ))}
+      </nav>
       <div className="copilot-session">
-        <span className="online-dot" />
-        当前工作流助手
-        <ChevronDown size={13} />
+        <span>{roles.find((r) => r[0] === role)?.[1]} · 独立对话</span>
         <button
           className="icon-button"
           aria-label="清空当前对话"
           onClick={() => {
-            engine?.invoke("clearChat", role, customer);
-            setThreads((t) => ({ ...t, [key]: [] }));
+            if (confirm("清空当前角色与对象的对话？"))
+              engine?.invoke("clearChat", role, context);
           }}
         >
-          <Plus size={16} />
+          <Plus size={15} />
         </button>
       </div>
-      <div className="copilot-body">
-        <div className="context-label">
-          当前上下文 <span>自动关联</span>
-        </div>
-        <button className="context-record" onClick={onCustomer}>
-          <span className="context-icon">
-            <FileText size={16} />
-          </span>
-          <span>
-            <b>
-              {customer?.name ||
-                (
-                  {
-                    markets: "市场与选品",
-                    onboarding: "起步规划与个人约束",
-                    profile: "个人档案",
-                    suppliers: "供应商工作台",
-                    orders: "报价与订单",
-                    logistics: "物流与追踪",
-                  } as Record<string, string>
-                )[page] ||
-                "当前工作空间"}
-            </b>
-            <small>
-              {customer
-                ? customer.country + " · " + customer.category
-                : "读取已确认档案与业务事实"}
-            </small>
-          </span>
-          <ChevronRight size={14} />
-        </button>
-        {!messages.length && (
-          <>
-            <div className="copilot-greeting">
-              <span className="sparkle-square">
-                <Sparkles size={19} />
-              </span>
-              <h3>
-                {planning ? "先从你的预算和时间开始。" : "让下一步，更清晰。"}
-              </h3>
-              <p>
-                {planning
-                  ? "直接说你的情况，候选信息会进入约束表，由你确认。每次只补一个关键条件。"
-                  : "结合当前客户和业务记录，帮你分析信息、准备内容，推进工作。"}
-              </p>
-            </div>
-            {planning ? (
-              <div className="copilot-actions">
-                <button
-                  onClick={() => setInput("我的预算是...，计划...投入。")}
-                >
-                  说明预算和时间
-                  <ArrowUpRight size={13} />
-                </button>
-                <button onClick={() => send("我还需要补充哪些个人信息？")}>
-                  看看还缺什么信息
-                  <ArrowUpRight size={13} />
-                </button>
-                <button
-                  onClick={() => setInput("我想把市场改成...，品类换成...。")}
-                >
-                  讨论市场与品类
-                  <ArrowUpRight size={13} />
-                </button>
-              </div>
-            ) : (
-              <>
-                <div className="insight-heading">
-                  <span>建议关注</span>
-                  <span className="tiny-label">
-                    {customer?.sample ? "示例上下文" : "当前资料"}
-                  </span>
-                </div>
-                <div className="insight">
-                  <Target size={16} />
-                  <div>
-                    <b>
-                      {customer?.stage === "negotiating"
-                        ? "优先确认付款条件"
-                        : "先补齐客户关键资料"}
-                    </b>
-                    <p>
-                      {customer?.stage === "negotiating"
-                        ? "报价前复核数量、交期与付款方式，避免未确认的赊销风险。"
-                        : "核实采购需求、联系人和企业信息，再决定是否进入重点跟进。"}
-                    </p>
-                    <button
-                      onClick={() =>
-                        send(
-                          "请根据当前客户资料，列出还需要核实的关键信息，不要编造客户背景或报价。",
-                        )
-                      }
-                    >
-                      查看分析
-                      <ArrowUpRight size={12} />
-                    </button>
-                  </div>
-                </div>
-                <div className="insight">
-                  <TrendingUp size={16} />
-                  <div>
-                    <b>用事实推进下一次沟通</b>
-                    <p>
-                      将已核实规格、样品和交期整理成明确问题，减少来回确认。
-                    </p>
-                    <button
-                      onClick={() =>
-                        send(
-                          "请为当前客户制定三个下一步跟进行动，区分已知事实与待核验信息。",
-                        )
-                      }
-                    >
-                      制定跟进计划
-                      <ArrowUpRight size={12} />
-                    </button>
-                  </div>
-                </div>
-                <div className="copilot-actions">
-                  <button
-                    onClick={() =>
-                      send(
-                        "请研究当前客户的背景：仅引用已提供资料和可回源证据，无外部检索能力时明确说明。",
-                      )
-                    }
-                  >
-                    <SearchIcon />
-                    客户背景研究
-                    <ArrowUpRight size={13} />
-                  </button>
-                  <button
-                    onClick={() =>
-                      send(
-                        "请为当前客户生成简洁的英文首封联系邮件，未知规格、数量和交期使用待确认说明，标记草稿，不自动发送。",
-                      )
-                    }
-                  >
-                    <Mail size={15} />
-                    起草个性化邮件
-                    <ArrowUpRight size={13} />
-                  </button>
-                  <button
-                    onClick={() =>
-                      send(
-                        "请分析当前市场与品类的合规和竞争关注点，引用实际证据，不编造实时行情。",
-                      )
-                    }
-                  >
-                    <TrendingUp size={15} />
-                    市场与竞品分析
-                    <ArrowUpRight size={13} />
-                  </button>
-                </div>
-                <div className="copilot-source">
-                  <FileText size={13} />
-                  <span>
-                    依据当前档案与知识库
-                    <br />
-                    <small>示例资料不代表实时商业信息</small>
-                  </span>
-                </div>
-              </>
-            )}
-          </>
+      <button className="context-record" onClick={onContext}>
+        <span>
+          <b>
+            {object?.name ||
+              object?.buyer ||
+              object?.id ||
+              (
+                {
+                  markets: "市场与选品",
+                  profile: "个人档案",
+                  onboarding: "起步规划",
+                } as any
+              )[page] ||
+              "当前项目"}
+          </b>
+          <small>
+            {context ? `${context.type} · ${id}` : "已确认档案与全局资料"}
+          </small>
+        </span>
+        <ChevronRight size={14} />
+      </button>
+      <div
+        className="copilot-body"
+        ref={body}
+        onScroll={() => {
+          const el = body.current;
+          if (!el) return;
+          positions.current[key] = el.scrollTop;
+          follow.current =
+            el.scrollHeight - el.scrollTop - el.clientHeight < 100;
+          if (follow.current) setNewReply(false);
+        }}
+      >
+        {role === "boss" && (
+          <details className="ai-reminders" open={!messages.length}>
+            <summary>总管提醒 · {view?.notifications.length || 0} 项</summary>
+            {view?.notifications.map((n) => (
+              <button
+                className="reminder-link"
+                key={n.id}
+                onClick={() => {
+                  engine?.invoke("markNotification", n.id);
+                  window.dispatchEvent(
+                    new CustomEvent("trade:reminder", { detail: n }),
+                  );
+                }}
+              >
+                <b>{n.title}</b>
+                <small>{n.detail}</small>
+              </button>
+            ))}
+          </details>
         )}
-        {messages.map((m, i) => (
-          <div
-            key={i}
-            className={"ai-message " + (m.user ? "ai-message-user" : "")}
-          >
-            <span className="message-author">
-              {m.user ? (
-                "你"
-              ) : (
-                <>
-                  <Sparkles size={12} />
-                  知海 Copilot
-                </>
-              )}
+        {!messages.length && (
+          <div className="copilot-greeting">
+            <span className="sparkle-square">
+              <Sparkles size={18} />
             </span>
+            <h3>
+              {role === "planner"
+                ? "从你的真实情况开始。"
+                : role === "ops"
+                  ? "找到合适的客户，再联系。"
+                  : role === "sales"
+                    ? "核对当前对象，再推进业务。"
+                    : "查看进度，确认下一步。"}
+            </h3>
+            <p>
+              {role === "planner"
+                ? "说出预算、时间和资源，候选信息确认后才写入档案。"
+                : "读取当前上下文；缺少证据会明确说明，重要操作由你确认。"}
+            </p>
+            <div className="quick-prompts">
+              {(role === "planner"
+                ? ["我想梳理个人约束", "请核对当前市场与品类"]
+                : role === "ops"
+                  ? ["帮我整理获客检索式", "起草一封开发信，未知项留待确认"]
+                  : role === "sales"
+                    ? ["当前对象还缺哪些核验信息？", "请整理询价问题清单"]
+                    : ["当前最应该处理哪件事？"]
+              ).map((text) => (
+                <button key={text} onClick={() => send(text)}>
+                  {text}
+                  <ArrowUp size={12} />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {messages.map((m: any, i: number) => (
+          <article
+            className={
+              "ai-message " + (m.actor === "user" ? "ai-message-user" : "")
+            }
+            key={i}
+          >
+            <small className="message-actor">
+              {m.actor === "user"
+                ? "你"
+                : roles.find((r) => r[0] === role)?.[1]}
+            </small>
             <TextBlock
-              text={m.text}
+              text={m.text || ""}
               terms={view?.glossary || []}
               onTerm={onTerm}
             />
-            {!m.user && (
-              <small className="message-provenance">
-                {m.mode === "online"
-                  ? "AI 建议 · 请核验后使用"
-                  : "本地规则 · 非实时分析"}
-              </small>
-            )}
-            {m.citations
-              ?.filter((c) => safeUrl(c.url))
-              .map((c) => (
-                <a
-                  key={c.id}
-                  href={safeUrl(c.url)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="citation-link"
+            {m.actor !== "user" && (
+              <>
+                <small
+                  className={
+                    "response-mode " + (m.mode === "error" ? "error" : "")
+                  }
                 >
-                  <FileText size={12} />
-                  {c.title}
-                  <ArrowUpRight size={12} />
-                  <small>
-                    {c.date} · {c.grade}
-                  </small>
-                </a>
-              ))}
-          </div>
+                  {m.mode === "online"
+                    ? "在线 AI"
+                    : m.mode === "error"
+                      ? "请求未完成"
+                      : "离线规则 · 非实时分析"}
+                </small>
+                {m.warnings?.map((w: string) => (
+                  <p className="message-warning" key={w}>
+                    {w}
+                  </p>
+                ))}
+                {!!m.citations?.length && (
+                  <div className="citation-list">
+                    {m.citations.map((c: any, i: number) => (
+                      <a
+                        key={i}
+                        href={c.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <b>{c.title}</b>
+                        <small>
+                          {c.date} · {c.grade} 级
+                        </small>
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+          </article>
         ))}
-        {busy && (
+        {busy[key] && (
           <div className="thinking" role="status">
-            <Loader2 size={14} className="spin" />
+            <Loader2 className="spin" size={14} />
             正在分析当前上下文…
           </div>
         )}
-        {!!view?.rows.length && (
+        {role === "planner" && type === "global" && !!view?.rows.length && (
           <div className="pending-changes">
             <b>待确认的选择</b>
             {view.rows.map(([label, value]) => (
@@ -386,14 +311,16 @@ export function Copilot({
               </p>
             ))}
             <Button
-              size="sm"
               variant="default"
+              size="sm"
               onClick={() => {
-                engine?.invoke("applyChoices");
-                notify("已处理对话中的选择");
+                try {
+                  engine?.invoke("applyChoices");
+                } catch (e) {
+                  notify((e as Error).message);
+                }
               }}
             >
-              <Check />
               应用选择
             </Button>
             <button
@@ -404,58 +331,60 @@ export function Copilot({
             </button>
           </div>
         )}
-        <div ref={end} />
       </div>
+      {newReply && (
+        <button
+          className="new-reply"
+          onClick={() => {
+            follow.current = true;
+            if (body.current)
+              body.current.scrollTop = body.current.scrollHeight;
+            setNewReply(false);
+          }}
+        >
+          有新回复 · 查看
+        </button>
+      )}
       <div className="copilot-compose">
         <div className="compose-box">
           <textarea
+            ref={input}
             aria-label="向 AI 助手提问"
-            placeholder={
-              customer
-                ? "关于 " + customer.name + "，你想了解…"
-                : "分析当前业务，或描述你想修改的选择…"
+            placeholder="描述问题或你想调整的选择…"
+            value={drafts[key] || ""}
+            onChange={(e) =>
+              setDrafts((d) => ({ ...d, [key]: e.target.value }))
             }
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
+              if (
+                e.key === "Enter" &&
+                !e.shiftKey &&
+                !e.nativeEvent.isComposing
+              ) {
                 e.preventDefault();
                 send();
               }
             }}
           />
           <div>
-            <span>基于当前上下文</span>
+            <span>只读取当前上下文</span>
             <button
               aria-label="发送给 AI 助手"
-              disabled={!input.trim() || busy || !engine}
+              disabled={!drafts[key]?.trim() || busy[key] || !engine}
               onClick={() => send()}
             >
-              {busy ? (
-                <Loader2 size={15} className="spin" />
+              {busy[key] ? (
+                <Loader2 className="spin" size={15} />
               ) : (
-                <ArrowUp size={17} />
+                <ArrowUp size={16} />
               )}
             </button>
           </div>
         </div>
-        <small>AI 建议需核验 · 重要操作由你确认</small>
       </div>
+      <small className="copilot-footnote">
+        AI 建议需核验 · 重要操作由你确认
+      </small>
     </aside>
-  );
-}
-function SearchIcon() {
-  return (
-    <svg
-      width="15"
-      height="15"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-    >
-      <circle cx="10.5" cy="10.5" r="6.5" />
-      <path d="m16 16 5 5" />
-    </svg>
   );
 }

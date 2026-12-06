@@ -1,84 +1,71 @@
-# 知海 Premium Workspace V2
+# 知海 React V3 · B 交付说明
 
-本轮按用户明确指令使用 React / TypeScript / Tailwind / shadcn 风格组件、Lucide、TanStack Table 与 Recharts。此授权取代旧 AGENTS.md 中的单文件实现方式限制；不改变后端 API 契约。
+基线为 `develop bd5dc46` 加 A 已推送的语义提交 `317187f`。源码在 `frontend/`，构建后仍由 FastAPI 提供 `prototype/index_v5.html`；不要手改产物。本轮只做本地验收，不部署，不合并 main/test。
 
-## 预览与构建
+## 本轮功能
 
-后端仍按原方式运行。本次隔离预览为 `http://127.0.0.1:8770/`。
-
-```powershell
-# 仓库根目录；使用项目的 Python 3.11 环境
-python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8770
-
-# frontend 目录；Node 22
-npm ci
-npm run dev
-# 开发界面 localhost:5173，/api 代理到 127.0.0.1:8770
-
-npm run build
-```
-
-构建先做 TypeScript 检查，再生成自包含 HTML，并复制到 `prototype/index_v5.html`。既有 FastAPI 与 Docker 部署仍读取该文件，不需要新增静态资源端点，也不要求生产环境启动 Node。Inter 与 Noto Sans SC 字体已打包，不依赖外部字体 CDN。
-
-`prototype/index_v5.html` 是构建产物，请修改 `frontend/src` 后重新构建，不直接编辑产物。单文件产物约 5.2 MB，主要包含自托管中文字体和依赖，团队的 HTTP 压缩配置由部署负责人处理。
-
-## 状态与业务兼容
-
-- React 提供全局导航、客户表格、详情面板、分析图表、命令面板和上下文 Copilot。
-- `prototype/legacy-engine.html` 保留既有状态格式、规则、ProjectStore、角色接口和详细业务流程，包含已验证的对话选择确认修复。
-- `src/engine.ts` 以同源 srcDoc iframe 初始化该引擎，通过白名单适配方法和只读快照接入 React。报价、供应商确认、订单节点、单证和历史工具在侧滑工作台中继续使用原业务校验，并应用新版展示样式。
-- 这是保留业务行为的渐进迁移，不是将所有旧表单都重写成 React。兼容引擎仍需要保留，不能删除 `legacy-engine.html` 后直接重建。
-- 沿用原 localStorage key、Cookie、API 路径与 workspace 项目快照；没有新的项目数据库或身份凭据存储。视图配置存入已有 workspace 的 `uiV2` 展示设置。
-- 保存视图恢复筛选、搜索、排序与显示列；客户备注、阶段和批量更新通过原 ProjectStore 持久化。
-- 每个客户有独立 AI 沟通线程，切换上下文不会混用客户历史；换项目后旧响应不应用到新项目。
-
-## 功能与数据边界
-
-- 客户表格支持搜索、多维筛选、排序、分页、显示列、保存视图、阶段编辑、批量阶段变更、CSV 导入/导出、客户新增与备注。
-- 命令面板使用 Ctrl / ⌘ K；Ctrl / ⌘ + 反斜杠折叠导航。桌面、平板和手机有相应布局，表格在容器内横向滚动。
-- 无客户时展示明确标记的虚构示例视图，域名全部使用 `.example`。新增实际客户会展示当前项目；编辑示例会将其加入示例工作区记录，不伪装成真实获客。
-- 线索发现提供已有 B2B 探索入口；没有新增实时客户数据库、联网企业背景服务、邮件投递、物流 API 或实时查价服务。
-- Copilot 使用既有 `/api/chat` 和来源引用，离线时标注本地规则。评分是示例规则分值，不是信用评分或模型认证结果。
-- 邮件为草稿；报价、单证、发布和付款仍由用户核准。操作不会自动联系客户。
-- 顶栏没有同步、在线模式、项目码或新手指引；项目恢复与同步状态在设置中。正式和测试入口不自动弹出新手引导。
-
-## 代码位置
-
-| 文件 | 责任 |
+| 任务 | 实现与文件 |
 |---|---|
-| `src/App.tsx` | 工作空间布局、导航、详情与表单 |
-| `src/components/customer-table.tsx` | TanStack 客户数据表与保存视图 |
-| `src/components/copilot.tsx` | 上下文、对话、引用与选择确认 |
-| `src/components/pages.tsx` | 市场、任务、订单、询盘、图表 |
-| `src/components/ui/` | 基于 Radix / CVA 的 shadcn/ui 风格基础组件 |
-| `src/engine.ts` | 旧业务兼容桥接与白名单操作 |
-| `src/styles.css` / `refinements.css` | 设计 token、布局、可读性与响应式样式 |
-| `tests/browser.mjs` | 真实 Chrome 交互与响应式回归 |
+| B02 | `workspaces-v3.tsx` 的统一客户/供应商/订单详情与报价草稿；`bridge-v3.ts` 的 `openEntity / startQuote / saveQuoteDraft / approveDraft`。草稿允许资料不齐，批准沿用原核验、MOQ、毛利和询盘规则。 |
+| B03 | `workspace-rules.ts` 幂等迁移未知值；空预算/市场/品类及成本不参与确认与报价；旧未确认值留作恢复参考。真实项目空态，客户示例只读，不创建示例项目，不导入整套样例，不新增项目切换器。 |
+| B04 | 与规划师对话：展开、切 planner、聚焦；`agentChat` 10 秒；401/403/422/429 保留错误，不执行本地档案抽取。 |
+| B05 | 七项主导航：概览、客户与发现、供应商与发现、订单追踪、市场与选品、数据分析、个人档案；询盘/触达及物流归入子模块或订单详情。原复杂表单继续复用。 |
+| B06 | 四角色可主动切换；项目/对象类型/对象ID/角色隔离线程；仅裁剪摘要传 `facts.context`。历史滚动锚点、“有新回复”和确定性总管提醒；已读不代表完成。 |
+| B07 | 首次轻量身份问题可跳过，旧 guideMask 关闭；设置可继续起步；step 1–4 与 A 口径一致；同输入生成方案幂等，档案修改使新方案待复核，历史订单价格保持。 |
+| B08 | `tests/` 中的完整主链、表格、异常/恢复和录屏脚本；新版回放明确标离线、示例和回放。 |
+| B01（并行修复） | ProjectStore 等待当前项目 hydrate 后再进入 ready；OAuth pending 暂停自动远端保存；绑定时重读版本，有脏数据需明确同意后保存；冲突/载入其他项目前留恢复草稿；启动渲染不写默认快照，手动保存等待在途修改，旧项目响应不能改写新项目版本。 |
 
-## 验证
+匿名用户显示访客，客户负责人缺失显示未分配。无外部来源的旧“知乎高赞/共识/实操”背书改为内置规则示例；实际证据与等级由现有知识接口返回。
 
-后端在 8770 运行时，从仓库根目录执行：
+## 状态与边界
+
+- 业务状态仍只有引擎中的 ProjectState，ProjectStore 写本地与 SQLite。React 不另建持久业务 store；`uiV2` 增量保存起步入口、草稿和提醒已读元数据，`workspace.version` 保持 2。
+- 引用使用 `url/date/grade`；不发送整个 workspace、项目码、Cookie、Token 或真实 UID 给模型。
+- 当前仅单产品；没有新增服务、实时买家搜索、真实邮件发送或实时承运商接口。检索式、草稿、人工物流节点都有明确边界。
+- 新界面默认隐藏 OAuth 登录入口。后续需队长放行、C 完成真实回归后才以 `VITE_ENABLE_OAUTH=true` 构建启用；已登录用户仍可退出，已有 pending 仍需明确确认。
+- OAuth 浏览器测试使用模拟身份响应，真实项目保存/读取/恢复接口；不构成真实知乎授权通过。C 仍需验收真实绑定、再次登录和手机网络。
+- 冲突恢复草稿是显式备份，不自动覆盖服务端。可在设置导出；不把它当第二个自动同步状态源。
+
+## 本地启动与验收
+
+使用现有 Python 3.11 虚拟环境，在 `backend/` 启动：
 
 ```powershell
-node frontend/tests/browser.mjs
+$env:APP_DB_PATH='完整路径\data\v3-local.db'
+$env:APP_BASE_URL='http://127.0.0.1:8771'
+$env:AGENT_MODE='offline'
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8771
 ```
 
-测试浏览器使用临时配置，不接触个人 Chrome 登录会话。覆盖客户新增/刷新、保存视图、表格交互、客户独立 AI 历史、选择联动、跨浏览器项目码、详细工作台、导航和响应式布局。截图与结果保存在 `docs/demo/premium-v2/`。
+独立终端在 `frontend/`：
 
-本轮后端基线：108 项测试通过，Ruff 通过；TypeScript 和生产构建通过。真实在线模型、真实 OAuth 与生产发布需要原有凭据和部署环境，React UI 已在 PR #3 中提交；公网部署由 C 确认。
+```powershell
+npm ci
+npm run typecheck
+npm run build
+npm run test:browser
+npm run test:store
+```
 
-## 合并建议
+浏览器测试使用 Node 22 的原生 WebSocket 与本机 Chrome，不增加依赖。可用 `BASE_URL` 改服务地址、`CHROME_PATH` 改 Chrome 路径、`TEST_TMP_DIR` 改临时目录。默认临时配置位于已忽略的 `frontend/.browser-tmp/`，结束时清理，不接触个人浏览器登录资料。
 
-从最新 develop 建立 `feat/b-premium-ui-v2`，提交 frontend 源码、锁文件、`prototype/legacy-engine.html` 与生成后的 `prototype/index_v5.html`。避免用整包覆盖 A/C 最新代码；让 A 添加前端构建检查到 CI，C 按原流程部署。保留已有接口与持久化验收，后续再逐个替换兼容表单。
+`test:browser` 为业务主链＋表格交互；`test:store` 为纯规则＋绑定/恢复/错误态。证据输出在 `docs/demo/v3/`。这套浏览器检查不能直接在 Node20 的 CI 构建任务中声称执行过；A 可另加 Node22＋Chrome 的交互验收任务。
 
-## B 工作包功能补齐（2026-12-06）
+在 `backend/` 执行 `python -m pytest -q`。源码与生成 HTML 一起提交后，在干净检出再 `npm run build`，`git diff --exit-code -- prototype/index_v5.html` 应为空。
 
-- 新手起步为原生 React 页面：约束确认 → 市场预览并确认 → 品类匹配 → 当前方案。引导浮层仍关闭，业务起步入口保留。四步为呈现层进度，未修改后端 step 契约。
-- 个人档案与规划师共享现有 ProjectState / workspace。五个关键条件未确认时显示待补充；城市、技能、偏好、排除项、验厂放在可选折叠区。
-- 在线只接收并校验 API state_patch；离线才使用本地解析，支持多轮候选累积。模糊输入继续追问，确认后才写入档案并让受影响方案重新核查。
-- 起步和档案使用同一份规划师对话；按项目隔离，保留刷新/跨浏览器项目码续接。
-- 引用保留 url、日期、等级；FOB/MOQ 等术语解释改为可见侧栏。设置中保留同步状态、恢复项目码、按 oauth_enabled 显示登录；远端失效隐藏项目码。
+## 90 秒演示
 
-验收：`node frontend/tests/b-work-package.mjs`，与 `node frontend/tests/browser.mjs` 配合运行。真实在线模型与 OAuth 仍需有凭据的环境联调；在线 patch 测试为明确的模拟响应。RAG、角色 prompts、API 路径与后端数据结构未在此次修复中修改。
+```powershell
+$env:DEMO_OUTPUT='完整路径\交付目录'
+node frontend/tests/record-v3-demo.mjs
+```
 
-原 B 包的 90 秒视频要求仍有效：旧视频不是新 React UI 的最终录屏，须在功能冻结后重新录制并交给 C，不把旧视频当作新版验收通过。
+从仓库根运行，或按脚本位置调整路径。脚本采集1440×900的真实UI状态，合成1920×1080、90秒带中文字幕的 WebM 回放；九个场景走新用户→约束候选→市场证据→品类→方案→客户→供应商核验→报价→订单物流。全程标“界面回放 / 离线规则 / 示例资料”。录制使用隔离测试项目和明确的演示夹具，不是真实在线模型或真实交易演示。元数据验证尺寸、时长和1/45/85秒可解码。
+
+视频及逐场景大图放本地交付目录，不提交大视频到 Git。交给 C 的应是新版视频，不复用旧 HTML 版录屏。
+
+## 给 A / C 的交接
+
+- A：本分支依赖 `317187f`，先合语义提交，再审 B 差异；本轮 B 没有改 `backend/app/agent/*`、契约、CI 或 C 的后端文件。保留四步和 `facts.context` 口径，按同一 SHA 验收源码、产物与材料。
+- C：使用6条历史、6条日志、4条想法和订单的夹具，继续真实 OAuth 内容保持与再次登录恢复；确认新线程/草稿/关联字段均保存。真实凭据不交给前端、不写日志。部署仍等待队长放行。
+- 回退：回退本轮 B 提交及对应生成 HTML；不清库、不删工作区、不反向迁移未知字段。既有未确认值与冲突草稿仅供人工核对恢复。

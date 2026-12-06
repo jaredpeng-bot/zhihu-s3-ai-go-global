@@ -1,0 +1,6 @@
+{
+  "checks": 22,
+  "errors": [],
+  "oauth": "synthetic identity response; real provider not invoked",
+  "transport": "mocked delays and HTTP failures"
+}

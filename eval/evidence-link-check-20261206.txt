@@ -1,0 +1,128 @@
+COVERAGE: market × category × grade
+| Market | Category | A | B | C | Total |
+|---|---|---:|---:|---:|---:|
+| DE | pet-leash | 0 | 0 | 9 | 9 |
+| DE | fabric-box | 0 | 0 | 10 | 10 |
+| DE | silicone-mat | 0 | 0 | 5 | 5 |
+| DE | toy-blocks | 0 | 0 | 12 | 12 |
+| DE | earbuds | 0 | 0 | 11 | 11 |
+| DE | perfume | 0 | 0 | 14 | 14 |
+| DE | glass-jar | 0 | 0 | 9 | 9 |
+| DE | furniture | 0 | 0 | 10 | 10 |
+| DE | phone-case | 0 | 0 | 10 | 10 |
+| DE | hand-tools | 0 | 0 | 9 | 9 |
+| US | pet-leash | 0 | 1 | 5 | 6 |
+| US | fabric-box | 0 | 0 | 5 | 5 |
+| US | silicone-mat | 0 | 0 | 5 | 5 |
+| US | toy-blocks | 0 | 0 | 12 | 12 |
+| US | earbuds | 0 | 0 | 5 | 5 |
+| US | perfume | 0 | 0 | 13 | 13 |
+| US | glass-jar | 0 | 0 | 0 | 0 |
+| US | furniture | 0 | 0 | 0 | 0 |
+| US | phone-case | 0 | 0 | 0 | 0 |
+| US | hand-tools | 0 | 0 | 0 | 0 |
+| VN | pet-leash | 0 | 0 | 0 | 0 |
+| VN | fabric-box | 0 | 0 | 0 | 0 |
+| VN | silicone-mat | 0 | 0 | 0 | 0 |
+| VN | toy-blocks | 0 | 0 | 0 | 0 |
+| VN | earbuds | 0 | 0 | 0 | 0 |
+| VN | perfume | 0 | 0 | 0 | 0 |
+| VN | glass-jar | 0 | 0 | 0 | 0 |
+| VN | furniture | 0 | 0 | 0 | 0 |
+| VN | phone-case | 0 | 0 | 0 | 0 |
+| VN | hand-tools | 0 | 0 | 0 | 0 |
+| SA | pet-leash | 0 | 0 | 0 | 0 |
+| SA | fabric-box | 0 | 0 | 0 | 0 |
+| SA | silicone-mat | 0 | 0 | 0 | 0 |
+| SA | toy-blocks | 0 | 0 | 0 | 0 |
+| SA | earbuds | 0 | 0 | 0 | 0 |
+| SA | perfume | 0 | 0 | 0 | 0 |
+| SA | glass-jar | 0 | 0 | 0 | 0 |
+| SA | furniture | 0 | 0 | 0 | 0 |
+| SA | phone-case | 0 | 0 | 0 | 0 |
+| SA | hand-tools | 0 | 0 | 0 | 0 |
+| ID | pet-leash | 0 | 0 | 0 | 0 |
+| ID | fabric-box | 0 | 0 | 0 | 0 |
+| ID | silicone-mat | 0 | 0 | 0 | 0 |
+| ID | toy-blocks | 0 | 0 | 0 | 0 |
+| ID | earbuds | 0 | 0 | 0 | 0 |
+| ID | perfume | 0 | 0 | 0 | 0 |
+| ID | glass-jar | 0 | 0 | 0 | 0 |
+| ID | furniture | 0 | 0 | 0 | 0 |
+| ID | phone-case | 0 | 0 | 0 | 0 |
+| ID | hand-tools | 0 | 0 | 0 | 0 |
+WARNING: row 1: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2099439938072733058
+WARNING: row 2: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2075875692907066487
+WARNING: row 3: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2111924659490918795
+WARNING: row 4: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2075236320465764724
+WARNING: row 10: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2091197019360702749
+WARNING: row 11: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2058891061041402609
+WARNING: row 12: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2093396474528899559
+WARNING: row 13: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2072622307101746487
+WARNING: row 14: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2098159729306506947
+WARNING: row 15: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2025037971976373498
+WARNING: row 16: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2086087170402664556
+WARNING: row 17: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2105976570959742420
+WARNING: row 18: link access restricted HTTP 403: https://www.zhihu.com/question/2093471463613404234/answer/2111808676881240799
+WARNING: row 19: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2100899364768052524
+WARNING: row 20: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2106453645592094136
+WARNING: row 21: link access restricted HTTP 403: https://www.zhihu.com/question/1925963846398477814/answer/2110773793534763703
+WARNING: row 28: link access restricted HTTP 403: https://www.zhihu.com/question/598263901/answer/2095829975958143008
+WARNING: row 29: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2071663046863458422
+WARNING: row 30: link access restricted HTTP 403: https://www.zhihu.com/question/11596227296/answer/2073762098870593219
+WARNING: row 31: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2099099608072844563
+WARNING: row 32: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2065393573382582751
+WARNING: row 33: link access restricted HTTP 403: https://www.zhihu.com/question/662852199/answer/2013680814232215577
+WARNING: row 34: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2039644937445175996
+WARNING: row 35: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2029832929816188726
+WARNING: row 36: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2082789903662958172
+WARNING: row 37: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2031409763867685408
+WARNING: row 38: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2084953933710090459
+WARNING: row 39: link access restricted HTTP 403: https://www.zhihu.com/question/2108927675377116992/answer/2109032002590609643
+WARNING: row 40: link access restricted HTTP 403: https://www.zhihu.com/question/45080244/answer/2037922001008980154
+WARNING: row 41: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2036246453367068228
+WARNING: row 42: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2079262178511794870
+WARNING: row 62: link access restricted HTTP 429: https://shenzhen.11467.com/info/19154842.htm
+WARNING: row 64: link access restricted HTTP 429: https://m.007swz.com/xinxi/ckonijm.html
+WARNING: row 80: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2073101703352692791
+WARNING: row 81: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2050941456483882045
+WARNING: row 82: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2037578226361440111
+WARNING: row 83: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2082837667834868068
+WARNING: row 84: link access restricted HTTP 403: https://www.zhihu.com/question/1893624219482424022/answer/1898190790393574208
+WARNING: row 85: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2064007779858256190
+WARNING: row 86: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2071986006144835646
+WARNING: row 87: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2067994304291911083
+WARNING: row 88: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2067996501763266080
+WARNING: row 89: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2067993015625453874
+WARNING: row 90: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2067995570199847957
+WARNING: row 91: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2080620095743836269
+WARNING: row 92: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2070854789634773422
+WARNING: row 93: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2076729642858309218
+WARNING: row 94: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2030021396273832365
+WARNING: row 95: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2072643268588877308
+WARNING: row 96: link access restricted HTTP 403: https://www.zhihu.com/question/1928155207361078832/answer/2035457159601899197
+WARNING: row 97: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2076361262418638601
+WARNING: row 98: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2075880997409894675
+WARNING: row 99: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2056393086683690176
+WARNING: row 100: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2023045110309365667
+WARNING: row 101: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/1972072277878222912
+WARNING: row 102: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/406020441
+WARNING: row 103: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2108900504717861292
+WARNING: row 104: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2050611741323802546
+WARNING: row 105: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/1899020145210422889
+WARNING: row 106: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2106712443573507045
+WARNING: row 107: link access restricted HTTP 403: https://www.zhihu.com/question/448401676/answer/2037839065177928941
+WARNING: row 108: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2090836221962602024
+WARNING: row 109: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2023121562971172998
+WARNING: row 110: link access restricted HTTP 403: https://www.zhihu.com/question/68782769/answer/95081627512
+WARNING: row 111: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2067557152747681227
+WARNING: row 112: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/1988990534195357667
+WARNING: row 113: link access restricted HTTP 403: https://zhuanlan.zhihu.com/p/2063213909511772150
+WARNING: row 114: link access restricted HTTP 403: https://www.zhihu.com/question/1964052080470790581/answer/2108899866298656311
+WARNING: row 115: link access restricted HTTP 403: https://www.zhihu.com/question/516148436/answer/2094365292650668817
+WARNING: row 116: link access restricted HTTP 403: https://www.zhihu.com/question/559286924/answer/2095551177307984561
+WARNING: row 123: link access restricted HTTP 429: https://blog.11467.com/b8876604.htm
+WARNING: row 127: link access restricted HTTP 429: https://m.007swz.com/xinxi/cmdliap.html
+WARNING: row 131: link access restricted HTTP 429: https://shenzhen.11467.com/info/36765285.htm
+WARNING: row 132: link access restricted HTTP 429: https://shenzhen.11467.com/info/19567610.htm
+OK: 145 items; 74 link warning(s)

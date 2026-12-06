@@ -103,6 +103,15 @@
 - 重放复核清理：TLS certificate hostname mismatch https://220500888.b2b.11467.com/product/45463962.asp
 - 重放复核清理：TLS certificate hostname mismatch https://95875761.b2b.11467.com/product/10048538.asp
 - 重放复核清理：HTTP 404 https://www.jjrlab.com/news/tiny-toys-bus-pass-astm-f963.html
-- 正式库链接复核：145 条，0 个确定坏链接，75 个访问受限或超时警告；403/429/超时不作为坏链接删除。
+- 历史正式库链接复核（2026-12-05）：145 条，0 个确定坏链接，75 个访问受限或超时警告；403/429/超时不作为坏链接删除。本轮结果见下方 R-C2 复核，不沿用旧警告数。
 - 重放跳过 017_zhihu_b2346031a4_a0.json：quota exceeded
 - 离线重放新增 118 条；处理统计：{"manifest": 17, "files": 16, "seen": 240, "invalid": 61, "duplicate": 49, "rejected_link": 12, "unmapped": 0, "invalid_manifest": 0, "invalid_cache": 1}
+
+## R-C2 复核（2026-12-06）
+
+- 结构复核：145 条通过；数据与 RAG 索引均为 145 条。
+- 本轮真实链接检查：0 个确定坏链，74 个访问受限警告（68 个 HTTP 403、6 个 HTTP 429）；其余 71 条未产生链接警告。
+- 原始输出：`eval/evidence-link-check-20261206.txt`；403/429 不代表坏链，也不代表全文已人工核验。
+- DE × pet-leash 实际 RAG 返回 9 条，均为 C 级、未人工核验全文，且本轮自动访问均为 HTTP 403。逐条清单：`docs/submission/r-c2-actual-citations.md`。
+- 两个零命中请求均返回 `items=[]`；正式库中 `sample=true`、`sample-` ID 和 `example.com` 占位 URL 均为 0。
+- 离线 `/api/chat` 对同一查询返回 `citations=[]`，不能声称聊天或前端已展示引用；该链路待 A／B 确认。

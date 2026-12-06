@@ -155,11 +155,20 @@ export function Onboarding({
 }) {
   const [market, setMarket] = useState<string | null>(null),
     [category, setCategory] = useState<string | null>(null),
+    [compareIds, setCompareIds] = useState<string[]>([]),
     [evidence, setEvidence] = useState<Citation[]>([]),
     [loading, setLoading] = useState(false),
     [evidenceAsked, setEvidenceAsked] = useState(false);
   const step = view.onboarding.step,
-    steps = ["确认约束", "选择市场", "选择品类", "起步方案"];
+    steps = ["确认约束", "选择市场", "选择品类", "方向方案"];
+  const toggleCompare = (id: string) =>
+    setCompareIds((prev) =>
+      prev.includes(id)
+        ? prev.filter((x) => x !== id)
+        : prev.length >= 3
+          ? [...prev.slice(1), id]
+          : [...prev, id],
+    );
   useEffect(() => {
     setMarket(view.onboarding.marketConfirmed ? view.state.marketId : null);
     setCategory(
@@ -255,7 +264,7 @@ export function Onboarding({
           <div className="onboarding-intro">
             <h2>先比较，再选择适合你的市场。</h2>
             <p>
-              点击一行预览，不会自动替你决定。匹配分来自现有前端规则，资料与数字须独立核验。
+              点击一行查看评分因子与理由，不会自动替你决定。分值为现有前端规则分，<strong>不是市场成功概率</strong>；可勾选最多 3 个市场并排对照。
             </p>
           </div>
           <div className="onboarding-market-layout">
@@ -264,14 +273,15 @@ export function Onboarding({
                 <thead>
                   <tr>
                     <th>市场</th>
-                    <th>规则参考</th>
+                    <th>规则参考分</th>
                     <th>主要合规关注</th>
+                    <th>对照</th>
                   </tr>
                 </thead>
                 <tbody>
                   {view.markets
                     .slice()
-                    .sort((a, b) => b.score - a.score)
+                    .sort((a, b) => (b.score ?? -1) - (a.score ?? -1))
                     .map((m) => (
                       <tr key={m.id} data-selected={market === m.id}>
                         <td>
@@ -285,12 +295,33 @@ export function Onboarding({
                           >
                             {m.name}
                           </button>
+                          {m.explanation?.reason && (
+                            <small className="cell-sub">
+                              {m.explanation.reason}
+                            </small>
+                          )}
                         </td>
                         <td>
-                          {m.score}{" "}
-                          <small className="inline-note">规则分值</small>
+                          {m.score == null ? (
+                            <small className="inline-note">待补约束</small>
+                          ) : (
+                            <>
+                              <b>{m.score}</b>{" "}
+                              <small className="inline-note">
+                                规则分 · 非成功概率
+                              </small>
+                            </>
+                          )}
                         </td>
                         <td>{m.certReq.join(" / ")}</td>
+                        <td>
+                          <Button
+                            size="sm"
+                            onClick={() => toggleCompare(m.id)}
+                          >
+                            {compareIds.includes(m.id) ? "已选对照" : "加入对照"}
+                          </Button>
+                        </td>
                       </tr>
                     ))}
                 </tbody>
@@ -300,29 +331,102 @@ export function Onboarding({
               {selectedMarket ? (
                 <>
                   <span className="eyebrow">预览，不代表已选择</span>
-                  <h3>{selectedMarket.name}</h3>
-                  <dl className="record-properties">
-                    <div>
-                      <dt>目的港</dt>
-                      <dd>{selectedMarket.port}</dd>
+                  <h3>
+                    {selectedMarket.name}
+                    {selectedMarket.score != null && (
+                      <small style={{ marginLeft: 8, fontWeight: 400 }}>
+                        规则分 {selectedMarket.score}（非成功概率）
+                      </small>
+                    )}
+                  </h3>
+                  {selectedMarket.explanation && (
+                    <div className="factor-breakdown">
+                      <b>为什么是这个分值？</b>
+                      <p className="muted" style={{ fontSize: 12 }}>
+                        {selectedMarket.explanation.reason}
+                      </p>
+                      {selectedMarket.explanation.factors?.length ? (
+                        <ul className="factor-list">
+                          {selectedMarket.explanation.factors.map(
+                            (f: any, idx: number) => (
+                              <li key={idx}>
+                                <span>
+                                  {f.label}
+                                  {f.detail ? `（${f.detail}）` : ""}
+                                </span>
+                                <b
+                                  className={
+                                    f.delta > 0
+                                      ? "delta-pos"
+                                      : f.delta < 0
+                                        ? "delta-neg"
+                                        : "delta-zero"
+                                  }
+                                >
+                                  {f.delta > 0
+                                    ? `+${f.delta}`
+                                    : f.delta === 0
+                                      ? "0"
+                                      : String(f.delta)}
+                                </b>
+                              </li>
+                            ),
+                          )}
+                        </ul>
+                      ) : (
+                        <p className="muted" style={{ fontSize: 12 }}>
+                          请先补齐五项个人约束后再计算规则分。
+                        </p>
+                      )}
                     </div>
-                    <div>
-                      <dt>物流参考</dt>
-                      <dd>{selectedMarket.logistics.join("–")} 天（示例）</dd>
-                    </div>
-                    <div>
-                      <dt>付款方式</dt>
-                      <dd>{selectedMarket.payment.join(" / ")}</dd>
-                    </div>
-                    <div>
-                      <dt>合规</dt>
-                      <dd>{selectedMarket.certReq.join(" / ")}</dd>
-                    </div>
-                  </dl>
-                  <Button size="sm" onClick={sources} disabled={loading}>
-                    {loading ? <Loader2 className="spin" /> : <FileText />}
-                    查看知识库证据
-                  </Button>
+                  )}
+                  <details className="intel-details">
+                    <summary>展开 8 维情报（离线参考 · 须独立核验）</summary>
+                    <dl className="record-properties">
+                      <div>
+                        <dt>目的港与物流</dt>
+                        <dd>
+                          {selectedMarket.port} ·{" "}
+                          {selectedMarket.logistics.join("–")} 天（离线参考）
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>付款方式</dt>
+                        <dd>{selectedMarket.payment.join(" / ")}</dd>
+                      </div>
+                      <div>
+                        <dt>认证与合规</dt>
+                        <dd>{selectedMarket.certReq.join(" / ")}</dd>
+                      </div>
+                      {selectedMarket.extra?.[0] && (
+                        <div>
+                          <dt>沟通文化</dt>
+                          <dd>{selectedMarket.extra[0]}</dd>
+                        </div>
+                      )}
+                      {selectedMarket.extra?.[1] && (
+                        <div>
+                          <dt>社媒生态</dt>
+                          <dd>{selectedMarket.extra[1]}</dd>
+                        </div>
+                      )}
+                      {selectedMarket.extra?.[2] && (
+                        <div>
+                          <dt>节假日参考</dt>
+                          <dd>{selectedMarket.extra[2]}</dd>
+                        </div>
+                      )}
+                    </dl>
+                  </details>
+                  <div className="inline-actions">
+                    <Button size="sm" onClick={sources} disabled={loading}>
+                      {loading ? <Loader2 className="spin" /> : <FileText />}
+                      查看知识库证据
+                    </Button>
+                    <button className="text-button" onClick={onStepChat}>
+                      向规划师追问原因
+                    </button>
+                  </div>
                   {evidence.map((c) => (
                     <a
                       className="citation-link"
@@ -346,11 +450,98 @@ export function Onboarding({
               ) : (
                 <div className="empty-state">
                   <Globe2 size={25} />
-                  <p>请选择一个市场查看详情。当前没有已选市场。</p>
+                  <p>请选择一个市场查看评分因子与详情。当前没有已选市场。</p>
                 </div>
               )}
             </section>
           </div>
+          {compareIds.length >= 2 && (
+            <section className="surface compare-panel">
+              <div className="section-heading">
+                <h3>市场因子对照（最多 3 个 · 预览不改当前选择）</h3>
+                <button
+                  className="text-button"
+                  onClick={() => setCompareIds([])}
+                >
+                  清空对照
+                </button>
+              </div>
+              <div className="table-scroll">
+                <table className="business-table">
+                  <thead>
+                    <tr>
+                      <th>维度</th>
+                      {compareIds.map((cid) => {
+                        const cm = view.markets.find((x) => x.id === cid);
+                        return <th key={cid}>{cm?.name || cid}</th>;
+                      })}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>规则分（非成功概率）</td>
+                      {compareIds.map((cid) => {
+                        const cm = view.markets.find((x) => x.id === cid);
+                        return <td key={cid}>{cm?.score ?? "待补约束"}</td>;
+                      })}
+                    </tr>
+                    <tr>
+                      <td>规则判断理由</td>
+                      {compareIds.map((cid) => {
+                        const cm = view.markets.find((x) => x.id === cid);
+                        return (
+                          <td key={cid}>{cm?.explanation?.reason || "—"}</td>
+                        );
+                      })}
+                    </tr>
+                    <tr>
+                      <td>加减分项</td>
+                      {compareIds.map((cid) => {
+                        const cm = view.markets.find((x) => x.id === cid);
+                        const active = (cm?.explanation?.factors || []).filter(
+                          (f: any) => f.delta !== 0,
+                        );
+                        return (
+                          <td key={cid}>
+                            {active.length
+                              ? active
+                                  .map(
+                                    (f: any) =>
+                                      `${f.label} ${f.delta > 0 ? "+" + f.delta : f.delta}`,
+                                  )
+                                  .join("；")
+                              : "—"}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                    <tr>
+                      <td>付款与物流参考</td>
+                      {compareIds.map((cid) => {
+                        const cm = view.markets.find((x) => x.id === cid);
+                        return (
+                          <td key={cid}>
+                            {cm
+                              ? `${cm.payment.join(" / ")} · ${cm.logistics.join("–")}天`
+                              : "—"}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                    <tr>
+                      <td>主要合规</td>
+                      {compareIds.map((cid) => {
+                        const cm = view.markets.find((x) => x.id === cid);
+                        return (
+                          <td key={cid}>{cm?.certReq.join(" / ") || "—"}</td>
+                        );
+                      })}
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
           <div className="onboarding-action">
             <span>
               {selectedMarket
@@ -424,7 +615,28 @@ export function Onboarding({
                         </span>
                       </td>
                       <td className="category-reason">
-                        {c.evaluation.primary}
+                        <div>{c.evaluation.primary}</div>
+                        {!!c.evaluation.allHits?.length && (
+                          <details className="hit-details">
+                            <summary>
+                              查看全部规则命中（{c.evaluation.allHits.length} 项）
+                              {c.evaluation.result === "keep" && c.softScore > 0
+                                ? ` · 兴趣加分 +${c.softScore}`
+                                : ""}
+                            </summary>
+                            <ul>
+                              {c.evaluation.allHits.map((h: any, idx: number) => (
+                                <li key={idx}>
+                                  <code>{h.id}</code> [{h.sev}] {h.msg}
+                                </li>
+                              ))}
+                            </ul>
+                            <small className="muted">
+                              HS {c.hs} · MOQ {c.moq?.join("–")} ·{" "}
+                              {c.belt || "产业带待核实"}（离线参考）
+                            </small>
+                          </details>
+                        )}
                       </td>
                       <td>
                         <Button
@@ -462,10 +674,10 @@ export function Onboarding({
           <div className="onboarding-intro">
             <span className="plan-ready">
               <Check size={14} />
-              起步方案已生成
+              方向验证方案已生成
             </span>
-            <h2>从这个方向开始验证第一单。</h2>
-            <p>市场与品类已由你确认；供应商、价格和合规资料仍需核验。</p>
+            <h2>按这个产品方向推进供应链与客户验证。</h2>
+            <p>市场与品类已由你确认；供应商、价格和合规资料仍需逐项核验。</p>
           </div>
           <section className="surface native-plan">
             <div className="native-plan-heading">
@@ -524,7 +736,7 @@ export function Onboarding({
                 }
               }}
             >
-              开始做第一单
+              进入供应商验证
               <ArrowRight />
             </Button>
           </div>

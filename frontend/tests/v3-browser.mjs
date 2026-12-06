@@ -149,13 +149,19 @@ try {
     "generating the same plan is idempotent",
   );
   await shot("onboarding-plan.png");
-  await button("开始做第一单");
+  await button("进入供应商验证");
   check(
     !!(await snap()).state.uiV2.onboarding.completedAt,
     "completion persists without a permanent onboarding menu",
   );
   await button("客户与发现");
-  await button("客户");
+  check(
+    await p.evaluate(
+      `(() => { const tabs = [...document.querySelectorAll('.view-tabs button')].map(b => b.textContent.trim()); return tabs.length === 3 && tabs.includes('运营教获客') && tabs.includes('客户管理') && tabs.includes('询盘'); })()`,
+    ),
+    "customer workspace has only three tabs (leads/outreach removed)",
+  );
+  await button("客户管理");
   check(
     await p.evaluate(
       `!document.querySelector('.business-table tbody .record-name')`,
@@ -382,6 +388,80 @@ try {
     s.notifications.find((n) => n.id === notice.id)?.read,
     "read reminder is not falsely completed",
   );
+  // R-B1/R-B2/R-B5 checks: market explanation, unknown mode label, role pinning, supplier guide
+  const de = s.markets.find((m) => m.id === "DE");
+  check(
+    de && de.explanation && Array.isArray(de.explanation.factors) && de.explanation.total === de.score,
+    "market explanation returns same total and factor breakdown",
+  );
+  await p.evaluate(
+    engineEval(`state.memory.dialogue_history.push({actor:'planner',text:'历史无模式测试消息'});rerender();`),
+  );
+  await pause(80);
+  await p.evaluate(
+    `[...document.querySelectorAll('.ai-role-tabs button')].find(b=>b.textContent.includes('规划师'))?.click()`,
+  );
+  await pause(80);
+  check(
+    await p.evaluate(
+      `document.querySelector('.copilot-body').textContent.includes('生成模式未标注')`,
+    ),
+    "legacy message without mode displays unknown instead of offline",
+  );
+  await button("工作概览");
+  check(
+    await p.evaluate(
+      `document.querySelector('.ai-role-tabs .active').textContent.includes('规划师') && document.querySelector('.copilot-session').textContent.includes('已固定')`,
+    ),
+    "pinned AI role persists across page switches",
+  );
+  await button("恢复推荐");
+  check(
+    await p.evaluate(
+      `document.querySelector('.ai-role-tabs .active').textContent.includes('总管')`,
+    ),
+    "unpinning restores recommended role for current page",
+  );
+  await button("供应商与发现");
+  await button("生成寻找方案");
+  check(
+    await p.evaluate(
+      `document.querySelector('.sourcing-plan').textContent.includes('1688') && document.querySelector('.sourcing-plan').textContent.includes('RFQ')`,
+    ),
+    "supplier discovery generates sourcing keywords and RFQ draft without fabricating results",
+  );
+  // R-B3 & R-B4 browser checks: product chain, sales date-conflict interception, idempotent candidate draft
+  await button("市场与选品");
+  check(
+    await p.evaluate(
+      `document.querySelector('.product-chain-bar')?.textContent.includes('宠物牵引绳')`,
+    ),
+    "product workspace displays current product chain bar",
+  );
+  await p.evaluate(
+    `[...document.querySelectorAll('.ai-role-tabs button')].find(b=>b.textContent.includes('业务员'))?.click()`,
+  );
+  await pause(80);
+  await send("客户 Sherlock 要在 12 月 20 日买 500 件宠物牵引绳，12 月 10 日前要到");
+  check(
+    await p.evaluate(
+      `document.querySelector('.copilot-body').textContent.includes('日期冲突') && !document.querySelector('.sales-candidate-card')`,
+    ),
+    "sales intercepts date conflict and refuses to create a draft card",
+  );
+  await send("客户 Sherlock 要在 12 月 20 日买 500 件宠物牵引绳，次年 1 月 10 日前要到");
+  check(
+    await p.evaluate(`!!document.querySelector('.sales-candidate-card')`),
+    "clarified sales message produces an editable order draft candidate card",
+  );
+  await button("确认保存报价草稿");
+  s = await snap();
+  const sherlock = s.state.customers.find((c) => c.name === "Sherlock");
+  check(
+    !!sherlock && !!s.state.uiV2.quoteDrafts[sherlock.id] && s.state.uiV2.quoteDrafts[sherlock.id].quote.qty === 500,
+    "confirming sales candidate saves incomplete quote draft linked to customer without approving order",
+  );
+  await close();
   await p.send("Emulation.setDeviceMetricsOverride", {
     width: 1024,
     height: 768,

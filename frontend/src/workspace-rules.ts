@@ -140,7 +140,72 @@ export function workspaceRules() {
       4,
       Math.max(1, s.uiV2.onboarding?.step || s.onboardStep || 1),
     );
-    s.uiV2.onboarding.step=s.onboardStep;
+    s.uiV2.onboarding.step = s.onboardStep;
+    // R-B4 incremental product chain migration (workspace.version stays 2, idempotent)
+    if (!Array.isArray(s.uiV2.products)) s.uiV2.products = [];
+    if (!Array.isArray(s.uiV2.productSuppliers)) s.uiV2.productSuppliers = [];
+    if (!Array.isArray(s.uiV2.productCustomers)) s.uiV2.productCustomers = [];
+    if (s.uiV2.currentProductId === undefined) s.uiV2.currentProductId = null;
+    if (!s.uiV2.productsMigrated && !s.uiV2.products.length) {
+      if (
+        s.uiV2.onboarding?.marketConfirmed &&
+        s.uiV2.onboarding?.categoryConfirmed &&
+        s.marketId &&
+        s.categoryId
+      ) {
+        const now = new Date().toISOString();
+        const pid = "prod-primary";
+        s.uiV2.products.push({
+          id: pid,
+          name: s.categoryId,
+          marketId: s.marketId,
+          categoryId: s.categoryId,
+          status: "active",
+          source: "从原确认方向导入",
+          createdAt: now,
+          updatedAt: now,
+        });
+        s.uiV2.currentProductId = pid;
+        for (const sup of s.suppliers || []) {
+          if (sup.sample) continue;
+          if (
+            !s.uiV2.productSuppliers.some(
+              (r: any) => r.productId === pid && r.supplierId === sup.id,
+            )
+          ) {
+            s.uiV2.productSuppliers.push({
+              productId: pid,
+              supplierId: sup.id,
+              role: sup.id === s.supplierId ? "primary" : "candidate",
+              source: "迁移关联",
+              updatedAt: now,
+            });
+          }
+        }
+        for (const c of s.customers || []) {
+          if (c.sample) continue;
+          if (
+            !s.uiV2.productCustomers.some(
+              (r: any) => r.productId === pid && r.customerId === c.id,
+            )
+          ) {
+            s.uiV2.productCustomers.push({
+              productId: pid,
+              customerId: c.id,
+              source: "迁移关联",
+              updatedAt: now,
+            });
+          }
+        }
+      }
+      s.uiV2.productsMigrated = true;
+    }
+    if (
+      s.uiV2.currentProductId &&
+      !s.uiV2.products.some((p: any) => p.id === s.uiV2.currentProductId)
+    ) {
+      s.uiV2.currentProductId = s.uiV2.products[0]?.id || null;
+    }
     return s;
   }
   function notifications(s: any, now = new Date().toISOString().slice(0, 10)) {

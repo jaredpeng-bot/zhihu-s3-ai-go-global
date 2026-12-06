@@ -297,46 +297,6 @@ export function CustomerTable({
   }
   return (
     <div className="data-workspace">
-      <div className="view-tabs" role="tablist" aria-label="客户视图">
-        {[
-          ["all", "全部客户", customers.length],
-          ["focus", "重点跟进", customers.filter((c) => c.score >= 85).length],
-          [
-            "following",
-            "跟进中",
-            customers.filter((c) => c.stage === "contacted").length,
-          ],
-          ["archived", "已归档", null],
-          ...savedViews.map((s) => [s.id, s.name, null]),
-        ].map(([id, label, count]) => (
-          <button
-            role="tab"
-            aria-selected={view === id}
-            key={id}
-            className={view === id ? "active" : ""}
-            onClick={() => chooseView(String(id))}
-          >
-            {label}
-            {count !== null && <span>{count}</span>}
-          </button>
-        ))}
-        <button
-          className="new-view"
-          aria-label="保存当前视图"
-          onClick={() => {
-            const id = "view-" + Date.now(),
-              name = "自定义视图 " + (savedViews.length + 1);
-            onSaveViews([
-              ...savedViews,
-              { id, name, country, stage, search, sorting, visibility },
-            ]);
-            setView(id);
-            notify("视图与筛选已保存到当前项目");
-          }}
-        >
-          <Plus size={14} />
-        </button>
-      </div>
       <div className="table-toolbar">
         <div className="table-search">
           <Search size={15} />

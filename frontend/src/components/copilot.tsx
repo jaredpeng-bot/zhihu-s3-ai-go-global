@@ -10,7 +10,7 @@ import {
 import { Button } from "./ui/button";
 import { TextBlock } from "./text-block";
 import type { ProjectView, TradeEngine } from "../engine";
-import type { Entity } from "./workspaces-v3";
+import type { Actions, Entity } from "./workspaces-v3";
 const roles = [
   ["planner", "规划师"],
   ["ops", "运营"],
@@ -30,6 +30,7 @@ export function Copilot({
   view,
   page,
   context,
+  actions,
   onClose,
   onTerm,
   onContext,
@@ -40,20 +41,29 @@ export function Copilot({
   view: ProjectView | null;
   page: string;
   context: Entity | null;
+  actions?: Actions;
   onClose: () => void;
   onTerm: (id: string) => void;
   onContext: () => void;
   focusRequest: { role: string; serial: number } | null;
   notify: (s: string) => void;
 }) {
-  const [preferences, setPreferences] = useState<Record<string, string>>({}),
+  const [pinnedRole, setPinnedRole] = useState<string | null>(null),
     [drafts, setDrafts] = useState<Record<string, string>>({}),
     [busy, setBusy] = useState<Record<string, boolean>>({}),
     [newReply, setNewReply] = useState(false);
-  const role =
-      preferences[page] || (context ? "sales" : defaults[page]) || "boss",
+  const recommendedRole = (context ? "sales" : defaults[page]) || "boss";
+  const role = pinnedRole || recommendedRole,
     type = context?.type || "global",
     id = context?.id || "";
+  const formatTime = (iso?: string) => {
+    if (!iso) return "";
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime())
+      ? ""
+      : d.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
+  };
+  const chatStatus = view?.chatStatus || null;
   const key = JSON.stringify([view?.meta.id || "local", type, id, role]);
   const body = useRef<HTMLDivElement>(null),
     input = useRef<HTMLTextAreaElement>(null),
@@ -74,7 +84,7 @@ export function Copilot({
     : null;
   useEffect(() => {
     if (!focusRequest) return;
-    setPreferences((p) => ({ ...p, [page]: focusRequest.role }));
+    setPinnedRole(focusRequest.role);
     requestAnimationFrame(() => input.current?.focus());
   }, [focusRequest]);
   useEffect(() => {
@@ -96,12 +106,17 @@ export function Copilot({
   async function send(text = drafts[key] || "") {
     if (!text.trim() || busy[key] || !engine) return;
     const captured = key;
+    const prevDraft = drafts[captured] || "";
     setDrafts((d) => ({ ...d, [captured]: "" }));
     setBusy((b) => ({ ...b, [captured]: true }));
     follow.current = true;
     try {
-      await engine.invoke("chat", role, text, context);
+      const res = await engine.invoke("chat", role, text, context);
+      if (res?.mode === "error") {
+        setDrafts((d) => ({ ...d, [captured]: d[captured] || text || prevDraft }));
+      }
     } catch (e) {
+      setDrafts((d) => ({ ...d, [captured]: d[captured] || text || prevDraft }));
       notify((e as Error).message);
     } finally {
       setBusy((b) => ({ ...b, [captured]: false }));
@@ -114,6 +129,21 @@ export function Copilot({
           <Sparkles size={16} />
         </span>
         <strong>AI 团队</strong>
+        <span
+          className={
+            "chat-status-chip " + (chatStatus ? chatStatus.mode : "unknown")
+          }
+          role="status"
+          title={chatStatus?.reason || undefined}
+        >
+          {!chatStatus
+            ? "尚无请求记录"
+            : chatStatus.mode === "online"
+              ? `在线 AI${formatTime(chatStatus.at) ? " · " + formatTime(chatStatus.at) : ""}`
+              : chatStatus.mode === "offline"
+                ? `离线规则${formatTime(chatStatus.at) ? " · " + formatTime(chatStatus.at) : ""}`
+                : `请求失败${formatTime(chatStatus.at) ? " · " + formatTime(chatStatus.at) : ""}`}
+        </span>
         <button
           className="icon-button"
           aria-label="收起 AI 助手"
@@ -128,7 +158,7 @@ export function Copilot({
             key={id}
             aria-pressed={role === id}
             className={role === id ? "active" : ""}
-            onClick={() => setPreferences((p) => ({ ...p, [page]: id }))}
+            onClick={() => setPinnedRole(id)}
           >
             {label}
             {id === "boss" && !!view?.notifications.length && (
@@ -138,7 +168,19 @@ export function Copilot({
         ))}
       </nav>
       <div className="copilot-session">
-        <span>{roles.find((r) => r[0] === role)?.[1]} · 独立对话</span>
+        <span>
+          {roles.find((r) => r[0] === role)?.[1]} ·{" "}
+          {pinnedRole ? "已固定" : "推荐角色"}
+          {pinnedRole && pinnedRole !== recommendedRole && (
+            <button
+              className="text-button"
+              style={{ marginLeft: 6, fontSize: 11 }}
+              onClick={() => setPinnedRole(null)}
+            >
+              恢复推荐
+            </button>
+          )}
+        </span>
         <button
           className="icon-button"
           aria-label="清空当前对话"
@@ -166,7 +208,15 @@ export function Copilot({
               "当前项目"}
           </b>
           <small>
-            {context ? `${context.type} · ${id}` : "已确认档案与全局资料"}
+            {(() => {
+              const prod = (view?.state.uiV2?.products || []).find(
+                (p: any) => p.id === view?.state.uiV2?.currentProductId,
+              );
+              const base = context
+                ? `${context.type} · ${id}`
+                : "已确认档案与全局资料";
+              return prod ? `产品：${prod.name} · ${base}` : base;
+            })()}
           </small>
         </span>
         <ChevronRight size={14} />
@@ -258,22 +308,85 @@ export function Copilot({
             />
             {m.actor !== "user" && (
               <>
-                <small
-                  className={
-                    "response-mode " + (m.mode === "error" ? "error" : "")
-                  }
-                >
-                  {m.mode === "online"
-                    ? "在线 AI"
-                    : m.mode === "error"
-                      ? "请求未完成"
-                      : "离线规则 · 非实时分析"}
-                </small>
+                <div className="response-mode-row">
+                  <small
+                    className={
+                      "response-mode " +
+                      (m.mode === "online"
+                        ? "online"
+                        : m.mode === "offline"
+                          ? "offline"
+                          : m.mode === "error"
+                            ? "error"
+                            : "unknown")
+                    }
+                  >
+                    {m.mode === "online"
+                      ? `在线 AI${formatTime(m.at) ? " · " + formatTime(m.at) : ""}`
+                      : m.mode === "offline"
+                        ? `离线规则${m.reason ? " · " + m.reason : " · 非实时分析"}`
+                        : m.mode === "error"
+                          ? `请求失败${formatTime(m.at) ? " · " + formatTime(m.at) : ""}`
+                          : "生成模式未标注"}
+                  </small>
+                  {m.mode === "error" && m.retryText && (
+                    <button
+                      className="text-button"
+                      style={{ fontSize: 11 }}
+                      disabled={!!busy[key]}
+                      onClick={() => send(m.retryText)}
+                    >
+                      重试
+                    </button>
+                  )}
+                </div>
                 {m.warnings?.map((w: string) => (
                   <p className="message-warning" key={w}>
                     {w}
                   </p>
                 ))}
+                {m.candidate && (
+                  <SalesCandidateCard
+                    candidate={m.candidate}
+                    roomId={roomId}
+                    engine={engine}
+                    actions={actions}
+                    notify={notify}
+                  />
+                )}
+                {!!m.actions?.length && (
+                  <div className="ai-action-row">
+                    {m.actions.map((act: any, idx: number) => (
+                      <Button
+                        key={idx}
+                        size="sm"
+                        onClick={() => {
+                          if (
+                            act.type === "openEntity" &&
+                            act.entityType &&
+                            act.entityId
+                          ) {
+                            actions?.open({
+                              type: act.entityType,
+                              id: act.entityId,
+                            });
+                          } else if (
+                            act.type === "startQuote" &&
+                            act.entityId
+                          ) {
+                            actions?.quote(act.entityId);
+                          } else if (act.type === "goPage" && act.page) {
+                            actions?.go(act.page);
+                          } else if (act.type === "focusRole" && act.role) {
+                            setPinnedRole(act.role);
+                          }
+                        }}
+                      >
+                        {act.label}
+                      </Button>
+                    ))}
+                  </div>
+                )}
                 {!!m.citations?.length && (
                   <div className="citation-list">
                     {m.citations.map((c: any, i: number) => (
@@ -386,5 +499,122 @@ export function Copilot({
         AI 建议需核验 · 重要操作由你确认
       </small>
     </aside>
+  );
+}
+
+function SalesCandidateCard({
+  candidate,
+  roomId,
+  engine,
+  actions,
+  notify,
+}: {
+  candidate: NonNullable<import("../engine").ChatMessage["candidate"]>;
+  roomId: string;
+  engine: TradeEngine | null;
+  actions?: Actions;
+  notify: (s: string) => void;
+}) {
+  const [customerName, setCustomerName] = useState(candidate.customerName);
+  const [qty, setQty] = useState(String(candidate.qty || ""));
+  const [deliveryDate, setDeliveryDate] = useState(
+    candidate.deliveryDate || "",
+  );
+  const [paymentTerms, setPaymentTerms] = useState(
+    candidate.paymentTerms || "",
+  );
+  return (
+    <div className="pending-changes sales-candidate-card">
+      <b>订单草稿候选（待你确认 · 非正式批准）</b>
+      <div className="candidate-fields">
+        <label>
+          客户
+          <input
+            aria-label="候选客户名称"
+            value={customerName}
+            disabled={!!candidate.confirmed}
+            onChange={(e) => setCustomerName(e.target.value)}
+          />
+        </label>
+        <label>
+          数量
+          <input
+            aria-label="候选数量"
+            type="number"
+            min="1"
+            value={qty}
+            disabled={!!candidate.confirmed}
+            onChange={(e) => setQty(e.target.value)}
+          />
+        </label>
+        <label>
+          期望交期
+          <input
+            aria-label="候选交期"
+            value={deliveryDate}
+            placeholder="未知请留空"
+            disabled={!!candidate.confirmed}
+            onChange={(e) => setDeliveryDate(e.target.value)}
+          />
+        </label>
+        <label>
+          付款条件
+          <input
+            aria-label="候选付款条件"
+            value={paymentTerms}
+            placeholder="例如 30% T/T（未知留空）"
+            disabled={!!candidate.confirmed}
+            onChange={(e) => setPaymentTerms(e.target.value)}
+          />
+        </label>
+      </div>
+      {!!candidate.gaps?.length && (
+        <ul className="candidate-gaps">
+          {candidate.gaps.map((g) => (
+            <li key={g}>{g}</li>
+          ))}
+        </ul>
+      )}
+      {candidate.confirmed ? (
+        <div className="ai-action-row">
+          <small className="response-mode online">已写入报价草稿（未批准）</small>
+          {candidate.customerId && (
+            <Button
+              size="sm"
+              onClick={() => actions?.quote(candidate.customerId!)}
+            >
+              打开报价草稿
+            </Button>
+          )}
+        </div>
+      ) : (
+        <Button
+          variant="default"
+          size="sm"
+          disabled={!engine || !customerName.trim() || !(Number(qty) > 0)}
+          onClick={() => {
+            try {
+              const res = engine?.invoke(
+                "confirmSalesCandidate",
+                roomId,
+                candidate.id,
+                {
+                  customerName: customerName.trim(),
+                  qty: Number(qty),
+                  deliveryDate: deliveryDate.trim(),
+                  paymentTerms: paymentTerms.trim(),
+                },
+              );
+              notify("已保存为不完整报价草稿（尚未批准，需核验供应商与成本）");
+              if (res?.customerId) actions?.open({ type: "customer", id: res.customerId });
+            } catch (e) {
+              notify((e as Error).message);
+            }
+          }}
+        >
+          确认保存报价草稿
+        </Button>
+      )}
+    </div>
   );
 }

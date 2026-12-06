@@ -982,6 +982,7 @@ export default function App() {
           view={view}
           page={page}
           context={contextEntity}
+          actions={actions}
           focusRequest={focusRequest}
           onClose={() => setCopilot(false)}
           onContext={() =>

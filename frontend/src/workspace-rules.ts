@@ -244,6 +244,33 @@ export function workspaceRules() {
         "复核市场与品类",
         "个人约束变化后，当前方案需要确认",
       );
+    const currentProduct =
+      (s.uiV2?.products || []).find(
+        (product: any) => product.id === s.uiV2?.currentProductId,
+      ) ||
+      (s.uiV2?.products || [])[0] ||
+      null;
+    if (currentProduct)
+      for (const rel of (s.uiV2?.productSuppliers || []).filter(
+        (item: any) => item.productId === currentProduct.id,
+      )) {
+        const replies = Array.isArray(rel.replies) ? rel.replies : [];
+        const last = replies[replies.length - 1];
+        if (last?.decision === "follow_up") {
+          const supplier = (s.suppliers || []).find(
+            (item: any) => item.id === rel.supplierId,
+          );
+          add(
+            "supplier-reply",
+            "supplier",
+            rel.supplierId,
+            "供应商回信待补问",
+            (supplier?.name || rel.supplierId) +
+              " · " +
+              (last.nextQuestion || "查看回信并补问"),
+          );
+        }
+      }
     for (const c of s.customers || [])
       if (
         c.followUpDate &&

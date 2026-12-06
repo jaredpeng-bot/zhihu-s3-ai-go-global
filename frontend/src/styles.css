@@ -3015,3 +3015,57 @@ input[type="checkbox"] {
   border-radius: 8px;
   background: #f8f9fb;
 }
+
+.tour-blocker {
+  background: rgba(15, 23, 42, 0.58);
+  z-index: 100;
+}
+.tour-spot {
+  border: 2px solid #3458d4;
+  border-radius: 10px;
+  box-shadow: 0 0 0 4px rgba(52, 88, 212, 0.22);
+  pointer-events: none;
+  z-index: 101;
+}
+.tour-card {
+  z-index: 102;
+  padding: 16px 18px;
+  background: white;
+  border: 1px solid var(--line, #e4e7ec);
+  border-radius: 10px;
+  box-shadow: 0 18px 48px rgba(16, 24, 40, 0.22);
+  max-height: calc(100vh - 24px);
+  overflow: auto;
+}
+.tour-card:focus-visible {
+  outline: 2px solid #3458d4;
+  outline-offset: 2px;
+}
+.tour-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.tour-head h3 {
+  margin: 4px 0 0;
+  font-size: 17px;
+}
+.tour-card > p {
+  margin: 10px 0 14px;
+  color: #475467;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.tour-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tour-card,
+  .tour-spot {
+    transition: none;
+  }
+}

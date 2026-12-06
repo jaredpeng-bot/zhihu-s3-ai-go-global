@@ -754,3 +754,34 @@ def test_unsourced_monthly_budget_is_dropped():
     assert result.state_patch.get("profile", {}).get("monthlyBudget") == 3000
     assert "cashReserve" not in result.state_patch.get("profile", {})
     assert any("资金" in warning for warning in result.warnings)
+
+
+def test_empty_body_with_valid_action_stays_online_and_keeps_action():
+    llm = FakeLLM(
+        [
+            tool_response(
+                "propose_action",
+                {
+                    "type": "createCustomer",
+                    "label": "新建客户",
+                    "payload": {"name": "PawCraft"},
+                },
+            ),
+            text_response(""),
+        ]
+    )
+    result = run_chat(make_payload(role="sales"), [], llm=llm)
+
+    assert result.mode == "online"
+    assert "核对" in result.reply
+    assert len(result.actions) == 1
+    assert result.actions[0].type == "createCustomer"
+
+
+def test_empty_body_without_business_output_degrades_with_llm_empty():
+    llm = FakeLLM([text_response("")])
+    result = run_chat(make_payload(), [], llm=llm)
+
+    assert result.mode == "offline"
+    assert result.mode_reason == "llm_empty"
+    assert result.actions == []

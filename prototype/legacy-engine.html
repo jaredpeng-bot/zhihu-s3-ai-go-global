@@ -1169,7 +1169,11 @@ function evalCategory(c, p, m){
   const allHits = [];
 
   if(certCost[0] > p.budget * 0.30) allHits.push({id:"R01", sev:"exclude", msg:`出口${m.name}需 ${certs.join("/")||"强制认证"} 约 ${cny(certCost[0])}–${cny(certCost[1])}，超过你预算的 30%`});
-  if(c.audit && !p.travel && (reg==="eu"||reg==="us")) allHits.push({id:"R02", sev:"exclude", msg:`${m.name}买家对此品类常要求强制验厂，而你暂不便出差`});
+  if(c.audit && (reg==="eu"||reg==="us")){
+    const travelKnown=state.memory.known.includes("travel") && typeof p.travel==="boolean";
+    if(travelKnown && p.travel===false) allHits.push({id:"R02", sev:"exclude", msg:`${m.name}买家对此品类常要求强制验厂，而你已确认不便出差`});
+    else if(!travelKnown) allHits.push({id:"R02", sev:"pending", msg:`${m.name}买家对此品类常要求验厂；需确认你能否出差或接受视频验厂`});
+  }
   if(c.logistics.some(x=>["battery","liquid","powder","magnet"].includes(x)) && p.supply!=="factory") allHits.push({id:"R03", sev:"exclude", msg:`属带电/液体敏感货，需特种货代与危包资质，新手无渠道极易卡关`});
   if(c.moq[0] * c.purchase[0] > p.budget * 0.70) allHits.push({id:"R04", sev:"exclude", msg:`最低起订量（${fmt(c.moq[0])}件）采购资金占用超预算 70%`});
   if(c.freight > c.fob[0] * FX_DEFAULT * 0.25) allHits.push({id:"R05", sev:"exclude", msg:`单件运费（${cny2(c.freight)}）超过低端 FOB 价的 25%，严重吞噬毛利`});

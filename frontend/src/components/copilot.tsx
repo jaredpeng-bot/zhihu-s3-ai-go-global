@@ -59,13 +59,14 @@ export function Copilot({
   onClose: () => void;
   onTerm: (id: string, el?: HTMLElement) => void;
   onContext: () => void;
-  focusRequest: { role: string; serial: number } | null;
+  focusRequest: { role: string; serial: number; auto?: boolean } | null;
   notify: (s: string) => void;
 }) {
   const [pinnedRole, setPinnedRole] = useState<string | null>(null),
     [drafts, setDrafts] = useState<Record<string, string>>({}),
     [busy, setBusy] = useState<Record<string, boolean>>({}),
     [newReply, setNewReply] = useState(false),
+    [autoPinned, setAutoPinned] = useState(false),
     [confirmAction, setConfirmAction] = useState<any | null>(null),
     [actionBusy, setActionBusy] = useState(false);
   const roleList = availableRoles(view);
@@ -112,8 +113,20 @@ export function Copilot({
       ([id]) => id === focusRequest.role,
     );
     setPinnedRole(allowed ? focusRequest.role : "planner");
+    setAutoPinned(!!focusRequest.auto);
     requestAnimationFrame(() => input.current?.focus());
   }, [focusRequest]);
+  useEffect(() => {
+    if (
+      autoPinned &&
+      view?.onboarding.status === "completed" &&
+      ["suppliers", "customers", "orders"].includes(page)
+    ) {
+      setPinnedRole(null);
+      setAutoPinned(false);
+    }
+  }, [page, autoPinned, view?.onboarding.status]);
+
   useEffect(() => {
     setNewReply(false);
     requestAnimationFrame(() => {
@@ -150,7 +163,7 @@ export function Copilot({
     }
   }
   return (
-    <aside className="copilot" aria-label="上下文 AI 团队">
+    <aside className="copilot" aria-label="上下文 AI 团队" data-tour="copilot-panel">
       <header className="copilot-header">
         <span className="copilot-logo">
           <Sparkles size={16} />
@@ -185,7 +198,10 @@ export function Copilot({
             key={id}
             aria-pressed={role === id}
             className={role === id ? "active" : ""}
-            onClick={() => setPinnedRole(id)}
+            onClick={() => {
+              setPinnedRole(id);
+              setAutoPinned(false);
+            }}
           >
             {label}
             {id === "boss" && !!view?.notifications.length && (
@@ -205,7 +221,10 @@ export function Copilot({
             <button
               className="text-button"
               style={{ marginLeft: 6, fontSize: 11 }}
-              onClick={() => setPinnedRole(null)}
+              onClick={() => {
+                setPinnedRole(null);
+                setAutoPinned(false);
+              }}
             >
               恢复推荐
             </button>
@@ -550,7 +569,7 @@ export function Copilot({
           </div>
         </div>
       )}
-      <div className="copilot-compose">
+      <div className="copilot-compose" data-tour="planner-compose" data-role={role}>
         <div className="compose-box">
           <textarea
             ref={input}

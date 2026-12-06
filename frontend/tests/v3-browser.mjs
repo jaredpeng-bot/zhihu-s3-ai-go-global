@@ -111,6 +111,7 @@ try {
     "no seeded confirmed facts or supplier entities",
   );
   await button("是，带我完成起步");
+  await button("跳过指引");
   await button("与规划师对话");
   check(
     await p.evaluate(

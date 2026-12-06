@@ -69,6 +69,7 @@ import {
   type Actions,
 } from "./components/workspaces-v3";
 import { Copilot } from "./components/copilot";
+import { WorkspaceTour, type TourState } from "./components/workspace-tour";
 import { Onboarding, ProfilePage } from "./components/onboarding";
 import {
   Analytics,
@@ -191,7 +192,10 @@ export default function App() {
     [focusRequest, setFocusRequest] = useState<{
       role: string;
       serial: number;
-    } | null>(null);
+      auto?: boolean;
+    } | null>(null),
+    [tour, setTour] = useState<TourState | null>(null);
+  const tourFocus = useRef<HTMLElement | null>(null);
   const [term, setTerm] = useState<TermAnchor | null>(null);
   const termPop = useRef<HTMLDivElement>(null);
   const [customerTab, setCustomerTab] = useState<string | null>(null);
@@ -369,11 +373,35 @@ export default function App() {
     },
     [engine, navigate],
   );
-  const focusCopilot = useCallback((role: string) => {
+  const focusCopilot = useCallback((role: string, auto = false) => {
     setEntitySelection(null);
     setCopilot(true);
-    setFocusRequest({ role, serial: Date.now() });
+    setFocusRequest({ role, serial: Date.now(), auto });
   }, []);
+
+  const startTour = useCallback((origin: TourState["origin"]) => {
+    tourFocus.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    setTour({ index: 0, origin });
+  }, []);
+
+  const finishTour = useCallback(() => {
+    const origin = tour?.origin;
+    setTour(null);
+    requestAnimationFrame(() => {
+      if (origin === "first-entry") {
+        document
+          .querySelector<HTMLTextAreaElement>(
+            '[data-tour="planner-compose"] textarea',
+          )
+          ?.focus();
+      } else {
+        tourFocus.current?.focus?.();
+      }
+    });
+  }, [tour]);
   const openEntity = useCallback(
     (item: Entity) => {
       try {
@@ -683,7 +711,7 @@ export default function App() {
           <kbd>⌘ K</kbd>
         </button>
         <div className="nav-section-label">工作空间</div>
-        <nav>
+        <nav data-tour="nav">
           {navigation.map((n, i) => (
             <button
               key={n.id}
@@ -705,6 +733,7 @@ export default function App() {
         </nav>
         <div className="sidebar-bottom">
           <button
+            data-tour="settings"
             className={"nav-link " + (page === "settings" ? "active" : "")}
             onClick={() => navigate("settings")}
           >
@@ -777,20 +806,37 @@ export default function App() {
             >
               <Search size={17} />
             </button>
-            <button
-              className="icon-button"
-              aria-label="帮助"
-              onClick={() => {
-                navigate("settings");
-                notify("使用说明位于设置页");
-              }}
-            >
-              <HelpCircle size={17} />
-            </button>
+            <Dropdown.Root>
+              <Dropdown.Trigger asChild>
+                <button className="icon-button" aria-label="帮助">
+                  <HelpCircle size={17} />
+                </button>
+              </Dropdown.Trigger>
+              <Dropdown.Portal>
+                <Dropdown.Content align="end" className="dropdown">
+                  <Dropdown.Item
+                    className="dropdown-item"
+                    onSelect={() => startTour("help")}
+                  >
+                    新手指引
+                  </Dropdown.Item>
+                  <Dropdown.Item
+                    className="dropdown-item"
+                    onSelect={() => {
+                      navigate("settings");
+                      notify("使用说明位于设置页");
+                    }}
+                  >
+                    使用说明
+                  </Dropdown.Item>
+                </Dropdown.Content>
+              </Dropdown.Portal>
+            </Dropdown.Root>
             <span className="header-divider" />
             <Button
               size="sm"
               variant={copilot ? "ghost" : "outline"}
+              data-tour="ai-toggle"
               className={copilot ? "copilot-toggle active" : "copilot-toggle"}
               onClick={() => setCopilot((v) => !v)}
             >
@@ -799,7 +845,7 @@ export default function App() {
             </Button>
           </div>
         </header>
-        <main className="page-content" id="workspace-main">
+        <main className="page-content" id="workspace-main" data-tour="main-task">
           <div className="page-heading">
             <div>
               <div className="page-eyebrow">{current.en}</div>
@@ -854,7 +900,8 @@ export default function App() {
                     onClick={() => {
                       engine?.invoke("entryAnswer", "new");
                       navigate("onboarding");
-                      focusCopilot("planner");
+                      focusCopilot("planner", true);
+                      startTour("first-entry");
                     }}
                   >
                     是，带我完成起步
@@ -964,6 +1011,12 @@ export default function App() {
                           {view.state.uiV2?.onboarding?.completedAt
                             ? "重新进入起步"
                             : "继续新手起步"}
+                        </Button>
+                        <Button
+                          size="sm"
+                          onClick={() => startTour("settings")}
+                        >
+                          重看新手指引
                         </Button>
                         <p>
                           数据先保存在本机，并通过现有 ProjectStore
@@ -1509,6 +1562,14 @@ export default function App() {
         className={"engine-frame " + (workflow ? "engine-visible" : "")}
         aria-hidden={!workflow}
       />
+      {tour && (
+        <WorkspaceTour
+          tour={tour}
+          onIndex={(index) => setTour({ ...tour, index })}
+          onClose={finishTour}
+          onFinish={finishTour}
+        />
+      )}
       <input
         type="file"
         accept=".csv,text/csv"

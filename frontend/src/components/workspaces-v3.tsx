@@ -848,6 +848,21 @@ export function OverviewV3({
   const productSuppliers = (view.state.uiV2?.productSuppliers || []).filter(
     (rel: any) => currentProduct && rel.productId === currentProduct.id,
   );
+  const productCustomers = (view.state.uiV2?.productCustomers || []).filter(
+    (rel: any) => currentProduct && rel.productId === currentProduct.id,
+  );
+  const followUp = productSuppliers
+    .map((rel: any) => {
+      const replies = Array.isArray(rel.replies) ? rel.replies : [];
+      const last = replies[replies.length - 1];
+      return last?.decision === "follow_up" ? { rel, last } : null;
+    })
+    .find(Boolean);
+  const followUpSupplier = followUp
+    ? view.state.suppliers.find(
+        (supplier: any) => supplier.id === followUp.rel.supplierId,
+      )
+    : null;
   const profileMissing = ["budget", "time", "english", "supply", "risk"].some(
     (key) =>
       !view.onboarding.known.includes(key) &&
@@ -884,16 +899,39 @@ export function OverviewV3({
         reason: "已有草稿仍缺供应商、成本或凭证；补齐后再决定是否创建订单。",
         run: () => actions.quote(drafts[0].customerId),
       };
+    if (followUp)
+      return {
+        title:
+          "向「" +
+          (followUpSupplier?.name || followUp.rel.supplierId) +
+          "」补问",
+        reason:
+          followUp.last.nextQuestion ||
+          "上次回信选择补问，先把费用、交期或规格问清楚。",
+        run: () =>
+          actions.open({
+            type: "supplier",
+            id: followUp.rel.supplierId,
+          }),
+      };
     if (!productSuppliers.length)
       return {
         title: "为「" + currentProduct.name + "」找第一家候选",
         reason: "当前产品还没有关联供应商，先找厂并记录候选。",
         run: () => actions.go("suppliers"),
       };
-    if (!view.state.customers.some((customer: any) => !customer.sample))
+    const hasProductCustomer = productCustomers.some((rel: any) =>
+      view.state.customers.some(
+        (customer: any) => customer.id === rel.customerId && !customer.sample,
+      ),
+    );
+    if (!hasProductCustomer)
       return {
         title: "记录第一位真实客户",
-        reason: "已有供应商候选，下一步是把找到的买家录入客户管理。",
+        reason:
+          "「" +
+          currentProduct.name +
+          "」还没有关联客户；把找到的买家录入客户管理。",
         run: () => actions.go("customers"),
       };
     return {

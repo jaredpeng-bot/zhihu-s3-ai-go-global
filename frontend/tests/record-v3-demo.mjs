@@ -62,6 +62,7 @@ try {
   };
   await capture("新用户可选择轻量起步；已有经验可跳过，业务核验依然保留。");
   await button("是，带我完成起步");
+  await button("跳过指引");
   await input(
     "向 AI 助手提问",
     "预算3万元，兼职，英语六级，没有工厂资源，风险保守",

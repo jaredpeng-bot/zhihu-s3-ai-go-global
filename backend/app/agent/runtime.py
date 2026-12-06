@@ -668,6 +668,12 @@ def _call_summary(call: Any) -> dict[str, Any]:
     }
 
 
+def _action_summary(actions: list[AgentAction]) -> str:
+    if any(action.requiresConfirm for action in actions):
+        return "请核对下方拟变更的内容，确认后才会写入。"
+    return "可以查看下方建议的下一步。"
+
+
 def _guarded_response(
     payload: ChatRequest,
     state: dict[str, Any],
@@ -911,10 +917,30 @@ def run_chat(
 
         if not tool_calls:
             reply = str(message.get("content") or "").strip()
+            if not reply:
+                if actions:
+                    reply = _action_summary(actions)
+                elif patch:
+                    reply = "已整理出待确认的变更，请核对后再应用。"
+                else:
+                    trace.event("error", kind="llm_empty")
+                    result = _offline(
+                        payload,
+                        "这次未生成建议，可重试",
+                        reason="llm_empty",
+                    )
+                    trace.event(
+                        "final",
+                        mode=result.mode,
+                        mode_reason=result.mode_reason,
+                        state_patch=result.state_patch,
+                        warnings=result.warnings,
+                    )
+                    return result
             return _guarded_response(
                 payload,
                 state,
-                reply or _offline_reply(payload),
+                reply,
                 citations,
                 patch,
                 warnings,

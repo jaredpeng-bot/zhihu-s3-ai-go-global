@@ -217,7 +217,11 @@ export function Onboarding({
       <p className="data-footnote">
         规则评分、认证费用与MOQ包含内置示例参数，实际合规和成本需独立核验；预算等个人约束来自用户确认。
       </p>
-      <nav className="onboarding-progress" aria-label="起步进度">
+      <nav
+        className="onboarding-progress"
+        aria-label="起步进度"
+        data-tour="onboarding-progress"
+      >
         {steps.map((label, i) => (
           <button
             key={label}

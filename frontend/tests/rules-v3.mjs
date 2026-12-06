@@ -64,6 +64,7 @@ console.log(
   "V3 pure rules passed: unknown facts, null costs, idempotent migration, role/entity/project isolation, notification read vs complete",
 );
 const legacy = structuredClone(s);
+legacy.onboardStep=9;legacy.uiV2.onboarding.step=9;r.migrate(legacy);assert.equal(legacy.onboardStep,4);assert.equal(legacy.uiV2.onboarding.step,4);
 legacy.profile.time = "part-time";
 legacy.memory.known = ["time"];
 r.migrate(legacy);

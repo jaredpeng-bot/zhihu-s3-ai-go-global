@@ -269,6 +269,7 @@ Object.assign(methods, {
     setOnboard({
       entryAnswered: true,
       status: "completed",
+      step: 4,
       completedAt: new Date().toISOString(),
     });
     state.onboardStep = 4;

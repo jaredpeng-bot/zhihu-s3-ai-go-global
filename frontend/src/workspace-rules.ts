@@ -140,6 +140,7 @@ export function workspaceRules() {
       4,
       Math.max(1, s.uiV2.onboarding?.step || s.onboardStep || 1),
     );
+    s.uiV2.onboarding.step=s.onboardStep;
     return s;
   }
   function notifications(s: any, now = new Date().toISOString().slice(0, 10)) {

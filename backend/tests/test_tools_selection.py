@@ -150,6 +150,35 @@ def test_mark_step_3_requires_category():
     assert "选品" in result.error
 
 
+def test_mark_step_4_done_stays_at_4():
+    result = mark_step_done(
+        {"step": 4},
+        {"step": 4, "marketId": "DE", "categoryId": "pet-leash"},
+    )
+    assert result.ok is True
+    assert result.patch == {"step": 4}
+
+
+def test_mark_step_4_requires_market_and_category():
+    missing_market = mark_step_done(
+        {"step": 4}, {"step": 4, "categoryId": "pet-leash"}
+    )
+    assert missing_market.ok is False
+    assert "市场" in missing_market.error
+
+    missing_category = mark_step_done(
+        {"step": 4}, {"step": 4, "marketId": "DE"}
+    )
+    assert missing_category.ok is False
+    assert "选品" in missing_category.error
+
+
+def test_mark_step_beyond_four_is_rejected():
+    result = mark_step_done({"step": 5}, {"step": 5})
+    assert result.ok is False
+    assert "1–4" in result.error
+
+
 def test_mark_step_3_requires_market():
     # 第二道防线：即使 state 被直接改成第 3 步，也不能缺市场
     result = mark_step_done({"step": 3}, {"step": 3, "categoryId": "pet-leash"})

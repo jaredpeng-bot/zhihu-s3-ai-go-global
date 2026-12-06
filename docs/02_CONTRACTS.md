@@ -1,6 +1,6 @@
 # 02 · 接口契约（2026-12-06 当前版）
 
-> 版本：2.2.0 · 取代 2026-11-29 的 12 接口版本（`/api/diagnose`、`/api/funnel`、`/api/agent/run` SSE 等已作废）。
+> 版本：2.2.1 · 取代 2026-11-29 的 12 接口版本（`/api/diagnose`、`/api/funnel`、`/api/agent/run` SSE 等已作废）。
 > 任何字段变更先改本文件，A 批准后版本号 +0.1，并运行 `python scripts/export_openapi.py`。
 > 前端只依赖本文件；B/C 不得自行加字段。
 
@@ -116,7 +116,7 @@
 
 - `role`：`planner | boss | sales | ops`。
 - `state` 是裁剪后的快照，不是整份 localStorage；前端最多带 10–12 条历史摘要。
-- 前端超时 6 秒；失败切模板，不白屏。
+- 前端超时 10 秒；失败切模板，不白屏（与第 9 节一致）。
 
 响应：
 
@@ -148,6 +148,32 @@
 `state_patch` 白名单：`profile`、`facts`、`pending`、`decisions`、`marketId`、`categoryId`、`step`。未知字段忽略，前端不得 `Object.assign` 一把梭。
 
 `mode`：`online | offline`；`offline` 时前端显示「离线规则」，`state_patch` 可为空。
+
+### step 与 finish_step（V3 口径）
+
+- `step` 只表示新手起步的 4 个阶段：1 确认约束 → 2 选择市场 → 3 选择品类 → 4 起步方案。订单、单据、物流、收款是业务实体阶段，**不复用 step**。
+- `finish_step` 表示“本轮刚完成的是第几步”，不是下一步编号。只有 `mark_step_done` 成功时才返回；前端只在 `finish_step == 当前 step` 时前进到 `finish_step + 1`，不能跳步。
+- 后端 `STEP_MIN=1`、`STEP_MAX=4`；`mark_step_done(4)` 要求市场与品类都已确认，完成后停在 4。
+- 前端 `applyAgentPatchB` 对 `step` 的接受范围同步为 1–4；第 4 步由确认表提交后写入。
+- 已有存档的 `onboardStep` 大于 4 时按 4 处理，不回退、不删数据。
+
+### `facts.context`（V3 新增，A 已批准字段约定）
+
+`/api/chat` 的 `facts` 允许带一个 `context` 对象，描述“用户当前正在看的对象”，只传摘要，不传整份 workspace：
+
+```json
+{
+  "context": {
+    "entityType": "customer | supplier | order | market | category | global",
+    "entityId": "c12",
+    "summary": "PawCraft GmbH · 德国 · 已发开发信 · 待报价",
+    "provenance": "用户录入 | 示例 | 待核验",
+    "relatedIds": ["o3", "s2"]
+  }
+}
+```
+
+约束：`summary` ≤ 300 字；`relatedIds` 必须是当前项目内的 ID；不得包含 token、Cookie、项目码、真实 UID；前端未选中对象时传 `entityType=global`。后端只把它作为提示上下文，不据此写任何业务字段。
 
 ---
 
@@ -332,6 +358,7 @@ https://openapi.zhihu.com/authorize?redirect_uri={urlencode(REDIRECT_URI)}&app_i
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
+| 2.2.1 | 2026-12-06 | V3 口径：step 固定 1–4、`finish_step` 定义为“完成第几步”；修正正文 6 秒残留为 10 秒；批准 `facts.context` 摘要字段；订单阶段不复用 step |
 | 2.2.0 | 2026-12-06 | health 增加 `llm_configured`；前端 10s / 后端单次 8s / 循环 10s；错误语义明确；React 成为正式前端（产物仍是 `prototype/index_v5.html`） |
 | 2.1.0 | 2026-12-05 | 经负责人确认增加可选 workspace，完整保存前端进度；端点和 Agent 白名单不变 |
 | 2.0.0 | 2026-12-04 | 重写：`/api/chat`、`/api/knowledge`、`/api/projects/*`、`/api/auth/zhihu/*`；ProjectState、项目码、OAuth 协议缺口 |

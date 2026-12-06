@@ -275,3 +275,35 @@ def test_empty_model_response_falls_back_offline():
     result = run_chat(make_payload(), [], llm=llm)
 
     assert result.mode == "offline"
+
+
+# =====================================================================
+# finish_step 语义（V3）
+# =====================================================================
+
+
+def test_mark_step_done_sets_finish_step_to_completed_step():
+    llm = FakeLLM(
+        [
+            tool_response("mark_step_done", {"step": 2}),
+            text_response("市场已确认。"),
+        ]
+    )
+    payload = make_payload(step=2, state={"step": 2, "marketId": "DE"})
+    result = run_chat(payload, [], llm=llm)
+
+    assert result.finish_step == 2
+    # patch 里是下一步编号；finish_step 是“刚完成第 2 步”，两者含义不同。
+    assert result.state_patch.get("step") == 3
+
+
+def test_other_tools_do_not_set_finish_step():
+    llm = FakeLLM(
+        [
+            tool_response("select_market", {"marketId": "DE"}),
+            text_response("已记录德国。"),
+        ]
+    )
+    result = run_chat(make_payload(step=2), [], llm=llm)
+
+    assert result.finish_step is None

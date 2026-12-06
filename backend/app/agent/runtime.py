@@ -419,6 +419,7 @@ def _guarded_response(
     patch: dict[str, Any],
     warnings: list[str],
     trace: Trace | None = None,
+    finish_step: int | None = None,
 ) -> ChatResponse:
     """在线回复的统一出口：先过护栏，再组 ChatResponse。
 
@@ -439,7 +440,7 @@ def _guarded_response(
         reply=checked.reply,
         state_patch=patch,
         citations=citations,
-        finish_step=None,
+        finish_step=finish_step,
         warnings=[*warnings, *checked.warnings],
         mode="online",
     )
@@ -593,6 +594,7 @@ def run_chat(
     messages = build_messages(payload, citations)
     patch: dict[str, Any] = {}
     warnings: list[str] = []
+    finish_step: int | None = None
     started = time.monotonic()
 
     for index in range(max_steps):
@@ -649,6 +651,7 @@ def run_chat(
                 patch,
                 warnings,
                 trace=trace,
+                finish_step=finish_step,
             )
 
         messages.append(message)
@@ -681,6 +684,12 @@ def run_chat(
 
             if result.ok:
                 _merge_patch(state, patch, result.patch)
+                # finish_step 表示“刚完成的是第几步”，不是下一步编号。
+                # 前端只在 finish_step == 当前 step 时前进一步，避免跳步。
+                if name == "mark_step_done":
+                    finished = args.get("step")
+                    if isinstance(finished, int) and not isinstance(finished, bool):
+                        finish_step = finished
 
             messages.append(
                 {
@@ -699,6 +708,7 @@ def run_chat(
         patch,
         warnings,
         trace=trace,
+        finish_step=finish_step,
     )
 
 # =====================================================================

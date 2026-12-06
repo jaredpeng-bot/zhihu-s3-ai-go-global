@@ -98,10 +98,11 @@ CATEGORY_IDS = {
     "furniture",
 }
 
-# 步骤范围。前端目前只用到 1–4/5；产品九步引导的上限是 9。
-# 如果 B 把 onboardStep 扩成 9 步，只改这两个常量 + schema。
+# 步骤范围。V3 起 step 只表示新手起步的 4 个业务阶段：
+# 1 确认约束 → 2 选择市场 → 3 选择品类 → 4 起步方案。
+# 订单/单据/物流阶段是独立实体，不复用这个 step（见 docs/02_CONTRACTS.md 第 3 节）。
 STEP_MIN = 1
-STEP_MAX = 9
+STEP_MAX = 4
 
 
 # =====================================================================
@@ -378,7 +379,13 @@ def mark_step_done(
         return ToolResult(ok=False, error="第 3 步前还没选市场，不能标记完成")
     elif step == 3 and state.get("categoryId") not in CATEGORY_IDS:
         return ToolResult(ok=False, error="第 3 步还没选品，不能标记完成")
+    elif step == 4:
+        if state.get("marketId") not in MARKET_IDS:
+            return ToolResult(ok=False, error="第 4 步前还没选市场，不能标记完成")
+        if state.get("categoryId") not in CATEGORY_IDS:
+            return ToolResult(ok=False, error="第 4 步前还没选品，不能标记完成")
 
+    # 第 4 步是最后一步：完成即停在 4，不再往上加。
     next_step = min(step + 1, STEP_MAX)
     return ToolResult(ok=True, patch={"step": next_step})
 

@@ -18,5 +18,6 @@ if __name__ == "__main__":
     out.write_text(
         json.dumps(app.openapi(), ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
+        newline="\n",
     )
     print(f"wrote {out}")

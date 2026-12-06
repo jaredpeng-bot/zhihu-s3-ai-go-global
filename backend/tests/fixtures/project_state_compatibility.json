@@ -1,0 +1,241 @@
+{
+  "fixtureVersion": 1,
+  "status": "DRAFT_NOT_CONTRACT",
+  "description": "R-C1 脱敏兼容性夹具。products/productSuppliers/productCustomers/quoteDrafts 的产品链路径来自评审草案，不代表 R-A1 已批准；所有实体均为虚构示例。",
+  "legacyState": {
+    "version": 2,
+    "profile": {
+      "budget": null,
+      "time": "part",
+      "english": "need_translate",
+      "supply": "none",
+      "risk": "low"
+    },
+    "facts": {},
+    "pending": {},
+    "decisions": [],
+    "marketId": null,
+    "categoryId": null,
+    "step": 1,
+    "history": []
+  },
+  "mixedState": {
+    "version": 2,
+    "profile": {
+      "budget": null,
+      "time": "weekend",
+      "english": "ok",
+      "supply": "1688",
+      "risk": "mid"
+    },
+    "facts": {},
+    "pending": {},
+    "decisions": [],
+    "marketId": null,
+    "categoryId": null,
+    "step": 2,
+    "history": [],
+    "workspace": {
+      "version": 2,
+      "sample": true,
+      "uiV2": {
+        "onboarding": {
+          "entryAnswered": false,
+          "status": "not_started",
+          "completedAt": null
+        },
+        "currentProductId": "sample-product-legacy"
+      },
+      "products": [
+        {
+          "id": "sample-product-legacy",
+          "name": "脱敏旧产品示例",
+          "marketId": null,
+          "categoryId": null,
+          "status": "draft",
+          "source": "fixture",
+          "sample": true
+        }
+      ],
+      "productSuppliers": [],
+      "productCustomers": [],
+      "suppliers": [],
+      "customers": [],
+      "orders": [
+        {
+          "id": "sample-order-unlinked",
+          "productId": null,
+          "associationStatus": "pending",
+          "source": "fixture",
+          "sample": true
+        }
+      ],
+      "rooms": [
+        {
+          "id": "sample-legacy-room",
+          "name": "sales",
+          "members": [
+            "sales"
+          ],
+          "messages": [
+            {
+              "id": "sample-legacy-message",
+              "actor": "assistant",
+              "text": "脱敏旧消息；没有生成模式元数据。"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "newDraftState": {
+    "version": 2,
+    "profile": {
+      "budget": null,
+      "time": "full",
+      "english": "ok",
+      "supply": "factory",
+      "risk": "mid"
+    },
+    "facts": {},
+    "pending": {},
+    "decisions": [],
+    "marketId": null,
+    "categoryId": null,
+    "step": 2,
+    "history": [],
+    "workspace": {
+      "version": 2,
+      "sample": true,
+      "uiV2": {
+        "onboarding": {
+          "entryAnswered": true,
+          "experience": "new",
+          "status": "in_progress",
+          "marketConfirmed": false,
+          "categoryConfirmed": false,
+          "completedAt": null
+        },
+        "notificationMeta": {
+          "sample-notification": {
+            "readAt": "2026-01-01T00:00:00Z",
+            "manualDoneAt": null,
+            "manualDoneReason": ""
+          }
+        },
+        "currentProductId": "sample-product-1"
+      },
+      "products": [
+        {
+          "id": "sample-product-1",
+          "name": "脱敏产品示例一",
+          "marketId": null,
+          "categoryId": null,
+          "status": "draft",
+          "source": "fixture",
+          "sample": true
+        },
+        {
+          "id": "sample-product-2",
+          "name": "脱敏产品示例二",
+          "marketId": null,
+          "categoryId": null,
+          "status": "draft",
+          "source": "fixture",
+          "sample": true
+        }
+      ],
+      "productSuppliers": [
+        {
+          "productId": "sample-product-1",
+          "supplierId": "sample-supplier-1",
+          "status": "candidate",
+          "source": "fixture",
+          "sample": true
+        },
+        {
+          "productId": "sample-product-missing",
+          "supplierId": "sample-supplier-1",
+          "status": "pending_review",
+          "source": "fixture",
+          "sample": true
+        }
+      ],
+      "productCustomers": [
+        {
+          "productId": "sample-product-1",
+          "customerId": "sample-customer-1",
+          "status": "linked",
+          "source": "fixture",
+          "sample": true
+        }
+      ],
+      "suppliers": [
+        {
+          "id": "sample-supplier-1",
+          "name": "脱敏供应商示例",
+          "verified": false,
+          "sample": true
+        }
+      ],
+      "customers": [
+        {
+          "id": "sample-customer-1",
+          "name": "脱敏客户示例",
+          "sample": true
+        }
+      ],
+      "quoteDrafts": [
+        {
+          "id": "sample-quote-draft-1",
+          "productId": "sample-product-1",
+          "customerId": "sample-customer-1",
+          "supplierId": "sample-supplier-1",
+          "status": "draft",
+          "source": "fixture",
+          "sample": true
+        }
+      ],
+      "orders": [
+        {
+          "id": "sample-order-linked",
+          "productId": "sample-product-1",
+          "customerId": "sample-customer-1",
+          "supplierId": "sample-supplier-1",
+          "associationStatus": "linked",
+          "source": "fixture",
+          "sample": true
+        },
+        {
+          "id": "sample-order-unlinked",
+          "productId": null,
+          "associationStatus": "pending",
+          "source": "fixture",
+          "sample": true
+        }
+      ],
+      "rooms": [
+        {
+          "id": "sample-product-room",
+          "name": "sales",
+          "members": [
+            "sales"
+          ],
+          "entityType": "product",
+          "entityId": "sample-product-1",
+          "productId": "sample-product-1",
+          "messages": [
+            {
+              "id": "sample-offline-message",
+              "actor": "assistant",
+              "text": "脱敏离线规则回复示例。",
+              "mode": "offline",
+              "generatedAt": "2026-01-01T00:00:00Z",
+              "reason": null
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

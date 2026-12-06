@@ -156,6 +156,9 @@ class ToolResult:
     pending: dict[str, Any] = field(default_factory=dict)
     error: str | None = None
     facts_used: list[str] = field(default_factory=list)
+    # propose_action 专用：待 runtime 做权限/溯源校验的动作候选。
+    # 其他工具永远返回空列表；runtime 不把它当业务写入。
+    actions: list[dict[str, Any]] = field(default_factory=list)
 
 
 # =====================================================================

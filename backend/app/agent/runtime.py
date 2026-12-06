@@ -97,12 +97,26 @@ import time
 from collections.abc import Callable
 from dataclasses import asdict
 from typing import Any
+from urllib.error import URLError
 from urllib.request import Request, urlopen
+from uuid import uuid4
 
 from ..config import AGENT_MODE, BASE_DIR, LLM_API_KEY, LLM_BASE_URL, LLM_MODEL
-from ..models import ChatRequest, ChatResponse, Citation
-from .guardrails import check_reply, is_sourced, sourced_numbers
+from ..models import AgentAction, ChatRequest, ChatResponse, Citation
+from .guardrails import (
+    check_reply,
+    date_is_sourced,
+    is_sourced,
+    numeric_values,
+    sourced_numbers,
+)
+from .state_keys import PATCH_KEYS
 from .tools import UPDATE_PROFILE_SCHEMA, ToolResult, update_profile
+from .tools_actions import (
+    PROPOSE_ACTION_SCHEMA,
+    ROLE_ACTION_TYPES,
+    propose_action,
+)
 from .tools_selection import (
     MARK_STEP_DONE_SCHEMA,
     SELECT_CATEGORY_SCHEMA,
@@ -120,17 +134,7 @@ LLMFunction = Callable[[list[dict[str, Any]], list[dict[str, Any]]], dict[str, A
 MAX_STEPS = 6
 TIMEOUT_SECONDS = 10.0
 LLM_TIMEOUT_SECONDS = 8.0
-
-# 契约允许写进 state_patch 的顶层字段（docs/02_CONTRACTS.md）。
-PATCH_KEYS = {
-    "profile",
-    "facts",
-    "pending",
-    "decisions",
-    "marketId",
-    "categoryId",
-    "step",
-}
+MAX_ACTIONS = 3
 
 # 工具执行顺序：上游在前，下游在后。
 TOOL_ORDER = {
@@ -138,14 +142,16 @@ TOOL_ORDER = {
     "select_market": 1,
     "select_category": 2,
     "mark_step_done": 3,
+    "propose_action": 4,
 }
 
-# 四个工具 + 四份 schema。schema 是给模型看的菜单，TOOLS 是后厨。
+# 工具 + schema。schema 是给模型看的菜单，TOOLS 是后厨。
 TOOLS = {
     "update_profile": update_profile,
     "select_market": select_market,
     "select_category": select_category,
     "mark_step_done": mark_step_done,
+    "propose_action": propose_action,
 }
 
 ALL_SCHEMAS = [
@@ -153,7 +159,32 @@ ALL_SCHEMAS = [
     SELECT_MARKET_SCHEMA,
     SELECT_CATEGORY_SCHEMA,
     MARK_STEP_DONE_SCHEMA,
+    PROPOSE_ACTION_SCHEMA,
 ]
+
+# 角色 → 可调用工具（docs/02_CONTRACTS.md 第 4 节）。
+# 只有规划师能写 ProjectState；其余角色只读，避免销售/运营/总管
+# 借 state_patch 改预算、市场或步骤。
+ROLE_TOOLS: dict[str, set[str]] = {
+    "planner": {
+        "update_profile",
+        "select_market",
+        "select_category",
+        "mark_step_done",
+        "propose_action",
+    },
+    "sales": {"propose_action"},
+    "ops": {"propose_action"},
+    "boss": {"propose_action"},
+}
+
+# 角色 → 允许写入的 state_patch 顶层字段。
+ROLE_PATCH_KEYS: dict[str, set[str]] = {
+    "planner": set(PATCH_KEYS),
+    "sales": set(),
+    "ops": set(),
+    "boss": set(),
+}
 
 ROLE_NAMES = {
     "planner": "规划师",
@@ -179,6 +210,8 @@ SYSTEM_PROMPT = """你是外贸新手工作台里的{role}。
 5. 用户信息不完整时，先问一个最关键的问题，不要一次问五个。
 6. 用户明确拍板时才调用选择类工具；只是在比较、提问时不要调用。
 7. 不要使用 Markdown 星号或标题符号；用短句和数字列表。
+8. 解释市场或品类时，只能引用“选择依据”里给出的分数、加减项和命中；没有选择依据就不解释，说明“这是规则分，不是成功概率”。
+9. 缺少关键信息时直接说缺哪项，不补默认值；日期缺年份、客户同名、下单日与交货日冲突时先问清楚。
 """
 
 OFFLINE_REPLY = {
@@ -212,11 +245,118 @@ def _role_prompt(role: str) -> str:
     return SYSTEM_PROMPT.format(role=ROLE_NAMES.get(role, ROLE_NAMES["planner"]))
 
 
+def _render_selection_explanation(value: Any) -> str:
+    """把 facts.selectionExplanation 压成短文本，避免整段 JSON 挤占上下文。
+
+    兼容两种形状：
+      - 前端当前发送：topMarkets[{id,name,score,reason,factors:[str]}] + categoryHits
+      - 评审草案扩展：markets[{marketId,total,factors:[{label,delta}],hits}] + category
+    """
+    if not isinstance(value, dict):
+        return ""
+
+    lines: list[str] = []
+
+    def _factor_text(factor: Any) -> str:
+        if isinstance(factor, dict):
+            label = factor.get("label")
+            delta = factor.get("delta")
+            if isinstance(label, str) and isinstance(delta, (int, float)):
+                return f"{label}{delta:+g}"
+            return ""
+        return str(factor)
+
+    top_markets = value.get("topMarkets")
+    if isinstance(top_markets, list):
+        for item in top_markets[:3]:
+            if not isinstance(item, dict):
+                continue
+            name = item.get("name") or item.get("id")
+            if not isinstance(name, str):
+                continue
+            score = item.get("score", item.get("total"))
+            if score is None:
+                lines.append(f"- 市场 {name}：资料不全，不出分")
+                continue
+            factors = [
+                _factor_text(factor)
+                for factor in (item.get("factors") or [])[:8]
+            ]
+            factors = [text for text in factors if text]
+            line = f"- 市场 {name}：{score} 分"
+            if factors:
+                line += "（" + "、".join(factors) + "）"
+            reason = item.get("reason")
+            if isinstance(reason, str) and reason.strip():
+                line += f"；{reason.strip()[:200]}"
+            lines.append(line)
+
+    markets = value.get("markets")
+    if isinstance(markets, list):
+        for item in markets[:3]:
+            if not isinstance(item, dict):
+                continue
+            market_id = item.get("marketId")
+            if not isinstance(market_id, str):
+                continue
+            total = item.get("total")
+            if total is None:
+                missing = "、".join(
+                    str(name) for name in (item.get("missing") or [])[:5]
+                ) or "核心资料"
+                lines.append(f"- 市场 {market_id}：资料不全（缺 {missing}），不出分")
+                continue
+            factors = [
+                _factor_text(factor)
+                for factor in (item.get("factors") or [])[:8]
+            ]
+            factors = [text for text in factors if text]
+            hits = [str(hit) for hit in (item.get("hits") or [])[:5]]
+            line = f"- 市场 {market_id}：{total} 分"
+            if factors:
+                line += "（" + "、".join(factors) + "）"
+            if hits:
+                line += "；命中：" + "、".join(hits)
+            lines.append(line)
+
+    category_hits = value.get("categoryHits")
+    if isinstance(category_hits, list) and category_hits:
+        lines.append(
+            "- 品类命中：" + "、".join(str(hit)[:200] for hit in category_hits[:8])
+        )
+
+    category = value.get("category")
+    if isinstance(category, dict) and isinstance(category.get("categoryId"), str):
+        line = (
+            f"- 品类 {category['categoryId']}："
+            f"{'保留' if category.get('keep') is True else '未保留'}"
+        )
+        primary = category.get("primary")
+        if isinstance(primary, str):
+            line += f"；主规则 {primary}"
+        hits = []
+        for hit in (category.get("allHits") or [])[:5]:
+            if isinstance(hit, dict) and isinstance(hit.get("ruleId"), str):
+                hits.append(
+                    f"{hit['ruleId']}({hit.get('severity') or '?'}/"
+                    f"{hit.get('decision') or '?'})"
+                )
+        if hits:
+            line += "；命中：" + "、".join(hits)
+        lines.append(line)
+
+    return "\n".join(lines)[:1200]
+
+
 def build_messages(
     payload: ChatRequest,
     citations: list[Citation],
 ) -> list[dict[str, Any]]:
-    facts = json.dumps(payload.facts, ensure_ascii=False)[:2000]
+    facts_data = dict(payload.facts)
+    explanation = _render_selection_explanation(
+        facts_data.pop("selectionExplanation", None)
+    )
+    facts = json.dumps(facts_data, ensure_ascii=False)[:2000]
     state = json.dumps(payload.state, ensure_ascii=False)[:3000]
     history = "\n".join(
         f"- {item.get('role', 'user')}: {str(item.get('summary', ''))[:160]}"
@@ -233,6 +373,11 @@ def build_messages(
         f"最近历史：\n{history or '（无）'}\n"
         f"可用引用：\n{evidence}"
     )
+    if explanation:
+        user_content += (
+            "\n选择依据（页面规则引擎计算结果，只能引用，不能改写）：\n"
+            f"{explanation}"
+        )
     return [
         {
             "role": "system",
@@ -278,6 +423,74 @@ def _call_llm(
         return json.loads(response.read().decode("utf-8"))
 
 
+def _degrade_reason(exc: Exception) -> tuple[str, str]:
+    """模型失败 → (mode_reason, 给用户看的 warning)。"""
+    status = getattr(exc, "code", None)
+    if isinstance(exc, TimeoutError):
+        return "llm_timeout", "模型超时，本次已回退离线规则"
+    if isinstance(exc, URLError) and isinstance(getattr(exc, "reason", None), TimeoutError):
+        return "llm_timeout", "模型超时，本次已回退离线规则"
+    if status == 429:
+        return "llm_rate_limit", "模型限流，请稍后重试；本次已回退离线规则"
+    if status in (401, 403):
+        return "llm_auth", "模型鉴权失败，请检查服务端密钥；本次已回退离线规则"
+    if isinstance(status, int) and status >= 500:
+        return "llm_server_error", "模型服务异常，本次已回退离线规则"
+    return "llm_exception", "模型调用失败，已回退到离线规则"
+
+
+def _action_policy(
+    raw: dict[str, Any],
+    payload: ChatRequest,
+    state: dict[str, Any],
+) -> tuple[AgentAction | None, str | None]:
+    """角色权限 + 数字/日期溯源；通过的候选才进 ChatResponse.actions。"""
+    action_type = raw.get("type")
+    allowed_types = ROLE_ACTION_TYPES.get(payload.role, set())
+    if action_type not in allowed_types:
+        return None, (
+            f"{ROLE_NAMES.get(payload.role, payload.role)} 不能提议动作："
+            f"{action_type}"
+        )
+
+    allowed_numbers = sourced_numbers(payload.facts, state, payload.message)
+    for number in numeric_values(raw.get("payload")):
+        if not is_sourced(number, allowed_numbers):
+            return None, f"动作里的数字缺少来源：{number:g}"
+
+    action_payload = raw.get("payload") or {}
+    if action_type == "createOrderDraft":
+        for key in ("deliveryDate", "orderDate"):
+            value = action_payload.get(key)
+            if value and not date_is_sourced(
+                value,
+                facts=payload.facts,
+                state=state,
+                message=payload.message,
+            ):
+                return None, f"{key} 缺少年份或原话依据，需先向用户确认"
+
+    context = payload.facts.get("context")
+    context_version = None
+    if isinstance(context, dict):
+        version = context.get("contextVersion")
+        if isinstance(version, str) and version.strip():
+            context_version = version.strip()[:64]
+
+    return (
+        AgentAction(
+            id=f"act_{uuid4().hex[:12]}",
+            type=action_type,
+            label=raw.get("label") or action_type,
+            target=raw.get("target"),
+            payload=raw.get("payload"),
+            requiresConfirm=bool(raw.get("requiresConfirm")),
+            contextVersion=context_version,
+        ),
+        None,
+    )
+
+
 def _offline_reply(payload: ChatRequest) -> str:
     return OFFLINE_REPLY.get(payload.role, OFFLINE_REPLY["planner"])
 
@@ -285,6 +498,8 @@ def _offline_reply(payload: ChatRequest) -> str:
 def _offline(
     payload: ChatRequest,
     warning: str = "当前为离线规则模式，未调用模型",
+    *,
+    reason: str = "not_configured",
 ) -> ChatResponse:
     return ChatResponse(
         reply=_offline_reply(payload),
@@ -293,15 +508,18 @@ def _offline(
         finish_step=None,
         warnings=[warning],
         mode="offline",
+        mode_reason=reason,
     )
 
 
 def offline_chat(
     payload: ChatRequest,
     warning: str = "当前为离线规则模式，未调用模型",
+    *,
+    reason: str = "runtime_exception",
 ) -> ChatResponse:
     """给路由层用的公开降级出口：意外异常也能返回 200 + offline。"""
-    return _offline(payload, warning)
+    return _offline(payload, warning, reason=reason)
 
 
 def _fallback_reply() -> str:
@@ -420,6 +638,7 @@ def _guarded_response(
     warnings: list[str],
     trace: Trace | None = None,
     finish_step: int | None = None,
+    actions: list[AgentAction] | None = None,
 ) -> ChatResponse:
     """在线回复的统一出口：先过护栏，再组 ChatResponse。
 
@@ -443,6 +662,7 @@ def _guarded_response(
         finish_step=finish_step,
         warnings=[*warnings, *checked.warnings],
         mode="online",
+        actions=actions or [],
     )
     if trace is not None:
         trace.event(
@@ -580,10 +800,11 @@ def run_chat(
 
     if llm is None:
         if not live_enabled():
-            result = _offline(payload)
+            result = _offline(payload, reason="not_configured")
             trace.event(
                 "final",
                 mode=result.mode,
+                mode_reason=result.mode_reason,
                 state_patch=result.state_patch,
                 warnings=result.warnings,
             )
@@ -594,6 +815,7 @@ def run_chat(
     messages = build_messages(payload, citations)
     patch: dict[str, Any] = {}
     warnings: list[str] = []
+    actions: list[AgentAction] = []
     finish_step: int | None = None
     started = time.monotonic()
 
@@ -611,20 +833,13 @@ def run_chat(
         try:
             raw = llm(messages, ALL_SCHEMAS)
         except Exception as exc:  # noqa: BLE001 - 模型失败必须降级，不能 500
-            trace.event("error", kind="llm_exception")
-            status = getattr(exc, "code", None)
-            if status == 429:
-                warning = "模型限流，请稍后重试；本次已回退离线规则"
-            elif status in (401, 403):
-                warning = "模型鉴权失败，请检查服务端密钥；本次已回退离线规则"
-            elif isinstance(status, int) and status >= 500:
-                warning = "模型服务异常，本次已回退离线规则"
-            else:
-                warning = "模型调用失败，已回退到离线规则"
-            result = _offline(payload, warning)
+            reason, warning = _degrade_reason(exc)
+            trace.event("error", kind=reason)
+            result = _offline(payload, warning, reason=reason)
             trace.event(
                 "final",
                 mode=result.mode,
+                mode_reason=result.mode_reason,
                 state_patch=result.state_patch,
                 warnings=result.warnings,
             )
@@ -632,11 +847,16 @@ def run_chat(
 
         message = _extract_message(raw)
         if message is None:
-            trace.event("error", kind="empty_response")
-            result = _offline(payload, "模型返回为空，已回退到离线规则")
+            trace.event("error", kind="llm_empty")
+            result = _offline(
+                payload,
+                "模型返回为空，已回退到离线规则",
+                reason="llm_empty",
+            )
             trace.event(
                 "final",
                 mode=result.mode,
+                mode_reason=result.mode_reason,
                 state_patch=result.state_patch,
                 warnings=result.warnings,
             )
@@ -661,6 +881,7 @@ def run_chat(
                 warnings,
                 trace=trace,
                 finish_step=finish_step,
+                actions=actions,
             )
 
         messages.append(message)
@@ -674,6 +895,13 @@ def run_chat(
                 result = ToolResult(ok=False, error=parse_error)
             elif name not in TOOLS:
                 result = ToolResult(ok=False, error=f"未知工具：{name}")
+            elif name not in ROLE_TOOLS.get(payload.role, set()):
+                # 角色权限是运行时规则，不靠提示词自觉：销售/运营/总管
+                # 不能替用户改预算、市场、品类或步骤。
+                result = ToolResult(
+                    ok=False,
+                    error=f"{ROLE_NAMES.get(payload.role, payload.role)} 无权调用工具：{name}",
+                )
             else:
                 try:
                     result = TOOLS[name](args, state)
@@ -711,7 +939,39 @@ def run_chat(
             )
 
             if result.ok:
-                _merge_patch(state, patch, result.patch)
+                # 双保险：即使将来给别的角色加了写工具，state_patch 也只
+                # 接受规划师能写的那部分；其余角色的写入一律丢弃。
+                writable = ROLE_PATCH_KEYS.get(payload.role, set())
+                if result.patch and not writable:
+                    warnings.append("该角色只读，业务字段未写入")
+                else:
+                    _merge_patch(
+                        state,
+                        patch,
+                        {
+                            key: value
+                            for key, value in result.patch.items()
+                            if key in writable
+                        },
+                    )
+
+                if result.actions:
+                    for raw_action in result.actions:
+                        if len(actions) >= MAX_ACTIONS:
+                            warnings.append("动作超过 3 条，已忽略多余提议")
+                            break
+                        action, action_error = _action_policy(
+                            raw_action,
+                            payload,
+                            state,
+                        )
+                        if action_error:
+                            warnings.append(action_error)
+                            trace.event("action_rejected", reason=action_error)
+                            continue
+                        actions.append(action)
+                        trace.event("action", action=action.model_dump())
+
                 # finish_step 表示“刚完成的是第几步”，不是下一步编号。
                 # 前端只在 finish_step == 当前 step 时前进一步，避免跳步。
                 if name == "mark_step_done":
@@ -737,6 +997,7 @@ def run_chat(
         warnings,
         trace=trace,
         finish_step=finish_step,
+        actions=actions,
     )
 
 # =====================================================================

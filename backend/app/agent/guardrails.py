@@ -54,6 +54,7 @@ runtime.run_chat:
 
 from __future__ import annotations
 
+import json
 import math
 import re
 import unicodedata
@@ -323,6 +324,72 @@ def _is_allowed(amount: float, allowed: set[float]) -> bool:
 def is_sourced(amount: float, allowed: set[float]) -> bool:
     """给 runtime 用：这个数字在 facts / state / 用户消息里出现过吗？"""
     return _is_allowed(float(amount), allowed)
+
+
+def numeric_values(value: Any) -> list[float]:
+    """只收集数值本身（不解析字符串里的数字）。
+
+    动作 payload 里的 id 是字符串（如 p-1），不能被当成金额“1”；
+    数量、单价、金额这类真正的数字才需要溯源。
+    """
+    out: list[float] = []
+    if isinstance(value, bool):
+        return out
+    if isinstance(value, (int, float)):
+        out.append(float(value))
+    elif isinstance(value, dict):
+        for item in value.values():
+            out.extend(numeric_values(item))
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            out.extend(numeric_values(item))
+    return out
+
+
+def date_is_sourced(
+    value: str,
+    *,
+    facts: dict[str, Any],
+    state: dict[str, Any],
+    message: str,
+) -> bool:
+    """ISO 日期是否能在用户原话/已确认资料里找到依据。
+
+    只认 YYYY-MM-DD；年、月、日三者都要有来源。
+    用户只说“12月20日”没给年份，就不能替用户补成 2026-12-20。
+    """
+    match = re.fullmatch(r"(\d{4})-(\d{2})-(\d{2})", (value or "").strip())
+    if not match:
+        return False
+
+    year, month, day = match.groups()
+    combined = " ".join(
+        [
+            message or "",
+            json.dumps(facts or {}, ensure_ascii=False),
+            json.dumps(state or {}, ensure_ascii=False),
+        ]
+    )
+    # 已有完整日期可回源（例如沿用上一单的日期）。
+    if value in combined:
+        return True
+
+    # 否则年份必须来自用户这次的原话；不能拿日志/状态里的年份凑数，
+    # 否则用户只说“12月20日”也会被替用户补成某一年。
+    spoken = message or ""
+    if year not in spoken:
+        return False
+
+    month_number = int(month)
+    day_number = int(day)
+    patterns = (
+        f"{month_number}月{day_number}日",
+        f"{month}月{day}日",
+        f"{month}-{day}",
+        f"{month}/{day}",
+        f"{month_number}/{day_number}",
+    )
+    return any(pattern in spoken for pattern in patterns)
 
 
 def _check_numbers(

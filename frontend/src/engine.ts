@@ -14,14 +14,45 @@ export interface Citation {
 export interface ChatMessage {
   actor: string;
   text: string;
-  mode?: string;
+  mode?: "online" | "offline" | "error" | "unknown" | string;
+  at?: string;
+  reason?: string;
+  retryText?: string;
+  candidate?: {
+    id: string;
+    customerId?: string;
+    customerName: string;
+    productId?: string | null;
+    productName: string;
+    qty: number;
+    deliveryDate: string;
+    paymentTerms: string;
+    sourceText: string;
+    gaps: string[];
+    confirmed?: boolean;
+  };
+  actions?: {
+    type: "openEntity" | "startQuote" | "goPage" | "focusRole";
+    label: string;
+    entityType?: "customer" | "supplier" | "order";
+    entityId?: string;
+    page?: string;
+    role?: string;
+  }[];
   citations?: Citation[];
   warnings?: string[];
+}
+export interface ChatStatus {
+  mode: "online" | "offline" | "error";
+  at: string;
+  reason?: string;
+  role?: string;
 }
 export interface ProjectView {
   state: Record<string, any>;
   meta: { id?: string; code?: string; version?: number };
   status: string;
+  chatStatus: ChatStatus | null;
   markets: any[];
   categories: any[];
   quote: any;
@@ -53,11 +84,11 @@ export const bridgeScript = String.raw`
  const listeners=new Set();
  const originalSupplierView=supSelected;
  supSelected=()=>state.suppliers.find(s=>s.id===state.supplierPreviewId)||originalSupplierView();
- let current;
+ let current,lastChatStatus=null,lastChatProject=null;
  const clean=v=>JSON.parse(JSON.stringify(v));
  function onboard(){return {step:1,marketConfirmed:false,categoryConfirmed:false,...state.uiV2?.onboarding,known:state.memory.known};}
  function setOnboard(patch){state.uiV2={...state.uiV2,onboarding:{...onboard(),...patch}};}
- function update(){try{current={ready:ProjectStore.ready,authPending:ProjectStore.authPending,gaps:rules.quoteReadiness(state),notifications:rules.notifications(state),state:clean(state),meta:ProjectStore.meta,status:ProjectStore.status(),remoteAvailable:ProjectStore.available,onboarding:clean(onboard()),paths:clean(PATHS),glossary:Object.entries(WIKI_DB).map(([id,w])=>({id,title:w.title,plain:w.plain,standard:w.standard})),markets:MARKETS.map(m=>({...m,score:marketScore(m)})),categories:CATEGORIES.map(c=>({...c,evaluation:evalCategory(c,state.profile,getMarket())})),quote:clean(calcQuote(state.cost,state.quote.qty,state.quote.margin,state.quote.fx)),rows:conversationChoiceRowsB()};listeners.forEach(fn=>fn());}catch(e){console.warn('Workspace snapshot unavailable');}}
+ function update(){try{const pid=ProjectStore.meta?.id||'local';if(lastChatProject!==null&&lastChatProject!==pid)lastChatStatus=null;lastChatProject=pid;current={ready:ProjectStore.ready,authPending:ProjectStore.authPending,gaps:rules.quoteReadiness(state),notifications:rules.notifications(state),state:clean(state),meta:ProjectStore.meta,status:ProjectStore.status(),chatStatus:lastChatStatus?clean(lastChatStatus):null,remoteAvailable:ProjectStore.available,onboarding:clean(onboard()),paths:clean(PATHS),glossary:Object.entries(WIKI_DB).map(([id,w])=>({id,title:w.title,plain:w.plain,standard:w.standard})),markets:MARKETS.map(m=>{const explanation=explainMarket(m);return {...m,score:explanation.total,explanation,extra:marketExtra[m.id]||[]};}),categories:CATEGORIES.map(c=>({...c,evaluation:evalCategory(c,state.profile,getMarket()),softScore:softScore(c)})),quote:clean(calcQuote(state.cost,state.quote.qty,state.quote.margin,state.quote.fx)),rows:conversationChoiceRowsB()};listeners.forEach(fn=>fn());}catch(e){console.warn('Workspace snapshot unavailable');}}
  const render=renderAll;renderAll=function(){render();update();};
  const top=renderTopbar;renderTopbar=function(){top();update();};
  const toast=showToast;showToast=function(message){toast(message);window.parent.dispatchEvent(new CustomEvent('trade:toast',{detail:String(message)}));};
@@ -76,6 +107,9 @@ export const bridgeScript = String.raw`
    if(customer.sample)throw Error('示例只读，不写入正式项目');
    if(state.customers.some(c=>c.id===customer.id))return;
    state.customers.push({...clean(customer),key:customerKey(customer.name),owner:customer.owner||'未分配',inquiry:{text:'',buyer:customer.name},quote_history:[],risk:{}});
+   if(state.uiV2?.currentProductId&&(state.uiV2.products||[]).some(p=>p.id===state.uiV2.currentProductId)){
+    state.uiV2.productCustomers=[...(state.uiV2.productCustomers||[]),{productId:state.uiV2.currentProductId,customerId:customer.id,source:'录入自动关联',updatedAt:new Date().toISOString()}];
+   }
    record('你（拍板）','添加客户：'+customer.name,'客户');rerender();
   },
   saveViews(views){if(!Array.isArray(views))return;state.uiV2={...state.uiV2,savedViews:clean(views).slice(0,20)};save();update();},

@@ -231,8 +231,10 @@ try {
   check(
     Date.now() - timeout >= 9800 &&
       Date.now() - timeout < 13000 &&
-      s.state.pending.profile.budget === 90000,
-    "10-second timeout falls back once to local candidate extraction",
+      s.state.memory.dialogue_history.at(-1).mode === "error" &&
+      s.chatStatus?.mode === "error" &&
+      s.state.pending.profile.budget === 65000,
+    "10-second timeout reports error with reason and never applies a local patch",
   );
   for (const status of [401, 422, 429]) {
     await p.evaluate(
@@ -242,7 +244,7 @@ try {
     s = await snapshot();
     check(
       s.state.memory.dialogue_history.at(-1).mode === "error" &&
-        s.state.pending.profile.budget === 90000,
+        s.state.pending.profile.budget === 65000,
       "HTTP " +
         status +
         " remains an error and never becomes a local profile patch",
@@ -263,7 +265,7 @@ try {
   await p.evaluate(`${w}.releaseChat();window.staleChat`);
   s = await snapshot();
   check(
-    s.state.pending.profile.budget === 90000 &&
+    s.state.pending.profile.budget === 65000 &&
       s.state.memory.dialogue_history.at(-1).warnings?.length,
     "switching entities rejects an in-flight old-context patch",
   );

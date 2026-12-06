@@ -85,23 +85,11 @@ try {
     ),
     "global customer search",
   );
-  await click('[aria-label="保存当前视图"]');
   check(
     await p.evaluate(
-      `${bridge}.snapshot().state.uiV2.savedViews[0].search==='Harbor'`,
+      `!document.querySelector('[aria-label="客户视图"]')`,
     ),
-    "saved table view persists",
-  );
-  await invoke("save");
-  await p.send("Page.reload");
-  await ready();
-  await button("客户与发现");
-  await button("自定义视图 1");
-  check(
-    await p.evaluate(
-      `document.querySelector('[aria-label="搜索客户"]').value==='Harbor'`,
-    ),
-    "saved filters restore after refresh",
+    "redundant customer sub-view tabs removed",
   );
   await input("搜索客户", "");
   await click('[aria-label="选择当前页客户"]');

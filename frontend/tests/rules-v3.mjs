@@ -70,3 +70,32 @@ legacy.memory.known = ["time"];
 r.migrate(legacy);
 assert.equal(legacy.profile.time, null);
 assert.ok(!legacy.memory.known.includes("time"));
+// R-B4 product migration tests: unconfirmed stays empty; confirmed migrates once idempotently
+assert.equal(s.uiV2.products.length, 0);
+assert.equal(s.uiV2.currentProductId, null);
+const confirmedLegacy = {
+  profile: { budget: 50000, time: "part", english: "ok", supply: "none", risk: "low" },
+  memory: { known: ["budget", "time", "english", "supply", "risk"] },
+  marketId: "DE",
+  categoryId: "pet-leash",
+  uiV2: { onboarding: { marketConfirmed: true, categoryConfirmed: true }, unknownV3: true },
+  facts: [],
+  customers: [{ id: "c1", name: "Sherlock", sample: false }],
+  suppliers: [{ id: "s1", name: "Factory A", sample: false }],
+  supplierId: "s1",
+  orders: [],
+  approvals: {},
+  cost: {},
+  quote: {},
+  onboardStep: 4,
+};
+r.migrate(confirmedLegacy);
+assert.equal(confirmedLegacy.uiV2.products.length, 1);
+assert.equal(confirmedLegacy.uiV2.currentProductId, "prod-primary");
+assert.equal(confirmedLegacy.uiV2.productSuppliers.length, 1);
+assert.equal(confirmedLegacy.uiV2.productSuppliers[0].role, "primary");
+assert.equal(confirmedLegacy.uiV2.productCustomers.length, 1);
+const snapProd = JSON.stringify(confirmedLegacy.uiV2);
+r.migrate(confirmedLegacy);
+assert.equal(JSON.stringify(confirmedLegacy.uiV2), snapProd);
+console.log("R-B4 product incremental migration passed idempotently");

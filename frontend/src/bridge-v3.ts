@@ -146,6 +146,7 @@ Object.assign(methods, {
       ...state.uiV2.quoteDrafts,
       [id]: {
         customerId: id,
+        productId: state.uiV2.currentProductId || null,
         cost: clean(state.cost),
         quote: clean(state.quote),
         source: state.uiV2.costSource,
@@ -177,10 +178,169 @@ Object.assign(methods, {
     const o = state.orders.at(-1);
     o.customerId = id;
     o.supplierId = state.supplierId;
+    o.productId = state.uiV2.currentProductId || null;
     o.provenance = state.uiV2.costSource;
     delete state.uiV2.quoteDrafts[id];
     rerender();
     return o.id;
+  },
+  createProduct(input = {}) {
+    const now = new Date().toISOString();
+    const id = "prod-" + crypto.randomUUID().slice(0, 8);
+    const cat = CATEGORIES.find((c) => c.id === input.categoryId);
+    const name =
+      String(input.name || cat?.name || "").trim() ||
+      "新产品 " + ((state.uiV2.products?.length || 0) + 1);
+    const product = {
+      id,
+      name: name.slice(0, 80),
+      marketId: input.marketId || null,
+      categoryId: input.categoryId || null,
+      status: "active",
+      source: String(input.source || "用户新建"),
+      createdAt: now,
+      updatedAt: now,
+    };
+    state.uiV2.products = [...(state.uiV2.products || []), product];
+    state.uiV2.currentProductId = id;
+    if (product.marketId) state.marketId = product.marketId;
+    if (product.categoryId) state.categoryId = product.categoryId;
+    contextEpoch++;
+    record("你（拍板）", "新建产品：" + product.name, "产品");
+    rerender();
+    return id;
+  },
+  selectProduct(productId) {
+    if (!productId) {
+      state.uiV2.currentProductId = null;
+      contextEpoch++;
+      rerender();
+      return null;
+    }
+    const p = (state.uiV2.products || []).find((x) => x.id === productId);
+    if (!p) throw Error("产品不存在");
+    if (state.uiV2.currentProductId !== productId) {
+      state.uiV2.currentProductId = productId;
+      if (p.marketId) state.marketId = p.marketId;
+      if (p.categoryId) state.categoryId = p.categoryId;
+      const primaryRel = (state.uiV2.productSuppliers || []).find(
+        (r) => r.productId === productId && r.role === "primary",
+      );
+      if (primaryRel) state.supplierId = primaryRel.supplierId;
+      contextEpoch++;
+      rerender();
+    }
+    return productId;
+  },
+  linkSupplierProduct(supplierId, productId = state.uiV2.currentProductId, role = "candidate") {
+    const sup = entity("supplier", supplierId);
+    if (sup.sample) throw Error("示例供应商只读");
+    if (!productId || !(state.uiV2.products || []).some((p) => p.id === productId))
+      throw Error("请先选择有效产品");
+    const now = new Date().toISOString();
+    const rels = state.uiV2.productSuppliers || [];
+    if (role === "primary") {
+      rels.forEach((r) => {
+        if (r.productId === productId && r.role === "primary") r.role = "candidate";
+      });
+    }
+    const existing = rels.find(
+      (r) => r.productId === productId && r.supplierId === supplierId,
+    );
+    if (existing) {
+      existing.role = role;
+      existing.updatedAt = now;
+    } else {
+      rels.push({ productId, supplierId, role, source: "用户关联", updatedAt: now });
+    }
+    state.uiV2.productSuppliers = rels;
+    rerender();
+  },
+  linkCustomerProduct(customerId, productId = state.uiV2.currentProductId) {
+    const c = entity("customer", customerId);
+    if (c.sample) throw Error("示例客户只读");
+    if (!productId || !(state.uiV2.products || []).some((p) => p.id === productId))
+      throw Error("请先选择有效产品");
+    const rels = state.uiV2.productCustomers || [];
+    if (!rels.some((r) => r.productId === productId && r.customerId === customerId)) {
+      rels.push({
+        productId,
+        customerId,
+        source: "用户关联",
+        updatedAt: new Date().toISOString(),
+      });
+      state.uiV2.productCustomers = rels;
+      rerender();
+    }
+  },
+  linkOrderProduct(orderId, productId = state.uiV2.currentProductId) {
+    const o = entity("order", orderId);
+    if (o.sample) throw Error("示例订单只读");
+    if (!productId || !(state.uiV2.products || []).some((p) => p.id === productId))
+      throw Error("请先选择有效产品");
+    o.productId = productId;
+    rerender();
+  },
+  createSalesOrderDraft(draft = {}) {
+    const qty = Number(draft.qty);
+    if (!Number.isFinite(qty) || qty <= 0) throw Error("请输入有效的采购数量");
+    let cid = draft.customerId;
+    if (cid) {
+      const existing = state.customers.find((c) => c.id === cid && !c.sample);
+      if (!existing) throw Error("所选客户不存在或为只读示例");
+    } else {
+      const name = String(draft.customerName || "").trim();
+      if (!name) throw Error("请填写或选择真实客户");
+      const found = state.customers.find(
+        (c) => !c.sample && customerKey(c.name) === customerKey(name),
+      );
+      if (found) {
+        cid = found.id;
+      } else {
+        cid = "c-" + crypto.randomUUID().slice(0, 8);
+        state.customers.push({
+          id: cid,
+          key: customerKey(name),
+          name: name.slice(0, 80),
+          country: "待核验",
+          contact: "待补充",
+          email: "",
+          category: draft.productName || "",
+          stage: "qualified",
+          owner: "未分配",
+          sample: false,
+          inquiry: { text: String(draft.sourceText || "").slice(0, 500), buyer: name },
+          quote_history: [],
+          risk: {},
+        });
+      }
+    }
+    const pid = draft.productId || state.uiV2.currentProductId || null;
+    if (pid && (state.uiV2.products || []).some((p) => p.id === pid)) {
+      methods.linkCustomerProduct(cid, pid);
+    }
+    const prev = state.uiV2.quoteDrafts?.[cid] || {};
+    state.uiV2.quoteDrafts = {
+      ...state.uiV2.quoteDrafts,
+      [cid]: {
+        customerId: cid,
+        productId: pid,
+        cost: prev.cost || { purchase: null, domestic: null, freight: null, cert: null },
+        quote: {
+          ...(prev.quote || { fx: null, margin: null, approvedPrice: null }),
+          qty,
+        },
+        deliveryDate: String(draft.deliveryDate || "").slice(0, 40),
+        paymentTerms: String(draft.paymentTerms || "").slice(0, 120),
+        source: String(draft.sourceText || "业务员对话整理，待核验").slice(0, 500),
+        confirmedAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+    };
+    state.approvals.quote = false;
+    record("你（拍板）", "确认业务员订单草稿（未批准）", "报价");
+    rerender();
+    return { customerId: cid, productId: pid };
   },
   confirmProfile: profileCommit,
   confirmConstraints() {
@@ -237,6 +397,36 @@ Object.assign(methods, {
       state.tradePlan = { fingerprint, date: todayKey() };
       state.uiV2.planStatus = "generated";
       record("规划师", "生成当前起步方案", "记忆");
+    }
+    const now = new Date().toISOString();
+    const products = state.uiV2.products || [];
+    let currentProd = products.find((p) => p.id === state.uiV2.currentProductId);
+    if (!currentProd) {
+      const existing = products.find(
+        (p) => p.marketId === state.marketId && p.categoryId === id,
+      );
+      if (existing) {
+        state.uiV2.currentProductId = existing.id;
+      } else {
+        const pid = products.length ? "prod-" + crypto.randomUUID().slice(0, 8) : "prod-primary";
+        products.push({
+          id: pid,
+          name: c.name,
+          marketId: state.marketId,
+          categoryId: id,
+          status: "active",
+          source: "选品确认",
+          createdAt: now,
+          updatedAt: now,
+        });
+        state.uiV2.products = products;
+        state.uiV2.currentProductId = pid;
+      }
+    } else {
+      currentProd.marketId = state.marketId;
+      currentProd.categoryId = id;
+      currentProd.name = c.name;
+      currentProd.updatedAt = now;
     }
     rerender();
   },
@@ -318,6 +508,21 @@ Object.assign(methods, {
       role: "",
     };
     state.suppliers.push(x);
+    if (
+      state.uiV2.currentProductId &&
+      (state.uiV2.products || []).some((p) => p.id === state.uiV2.currentProductId)
+    ) {
+      state.uiV2.productSuppliers = [
+        ...(state.uiV2.productSuppliers || []),
+        {
+          productId: state.uiV2.currentProductId,
+          supplierId: x.id,
+          role: "candidate",
+          source: "录入自动关联",
+          updatedAt: new Date().toISOString(),
+        },
+      ];
+    }
     record("你（拍板）", "录入供应商 " + x.name, "供应商");
     rerender();
     return x.id;
@@ -331,6 +536,12 @@ Object.assign(methods, {
     });
     x.role = "primary";
     state.supplierId = id;
+    if (
+      state.uiV2.currentProductId &&
+      (state.uiV2.products || []).some((p) => p.id === state.uiV2.currentProductId)
+    ) {
+      methods.linkSupplierProduct(id, state.uiV2.currentProductId, "primary");
+    }
     state.approvals.factLock = false;
     state.approvals.quote = false;
     state.cost.purchase = x.price;
@@ -462,10 +673,19 @@ Object.assign(methods, {
             .map((k) => [k, selected[k]]),
         )
       : {};
+    const activeProd = (state.uiV2.products || []).find(
+      (p) => p.id === state.uiV2.currentProductId,
+    );
+    const ctxSummaryParts = [
+      activeProd ? "product: " + activeProd.name : "",
+      ...Object.entries(summaryFields).map(
+        ([key, value]) => key + ": " + String(value),
+      ),
+    ].filter(Boolean);
     const ctx = {
       entityType: type,
       entityId: id || null,
-      summary: Object.entries(summaryFields).map(([key,value])=>key+': '+String(value)).join(' · ').slice(0,300),
+      summary: ctxSummaryParts.join(" · ").slice(0, 300),
       provenance: selected
         ? selected.sample
           ? "示例"
@@ -479,6 +699,56 @@ Object.assign(methods, {
       marketId: onboard().marketConfirmed ? state.marketId : null,
       categoryId: onboard().categoryConfirmed ? state.categoryId : null,
     };
+    if (role === "planner") {
+      const ranked = MARKETS.map((m) => ({
+        id: m.id,
+        name: m.name,
+        ...explainMarket(m),
+      }))
+        .sort((a, b) => (b.total ?? -1) - (a.total ?? -1))
+        .slice(0, 3);
+      const curCat = state.categoryId
+        ? CATEGORIES.find((c) => c.id === state.categoryId)
+        : null;
+      facts.selectionExplanation = {
+        ruleVersion: "v3-market-1",
+        currentProductId: activeProd?.id || null,
+        topMarkets: ranked.map((m) => ({
+          id: m.id,
+          name: m.name,
+          score: m.total,
+          reason: m.reason,
+          factors: m.factors
+            .filter((f) => f.delta !== 0)
+            .map((f) => f.label + (f.delta > 0 ? "+" : "") + f.delta),
+        })),
+        categoryHits: curCat
+          ? evalCategory(curCat, state.profile, getMarket()).allHits.map(
+              (h) => h.id + ":" + h.msg,
+            )
+          : [],
+      };
+    }
+    if (role === "boss") {
+      const threadSummaries = (state.rooms || [])
+        .filter((r) => String(r.id || "").startsWith("v3:") && r.messages?.length)
+        .slice(-4)
+        .map((r) => {
+          const last = r.messages.at(-1);
+          return {
+            thread: r.name,
+            entityType: r.entityType || "global",
+            entityId: r.entityId || "",
+            snippet: String(last?.text || "").slice(0, 80),
+            at: last?.at || "",
+          };
+        });
+      facts.bossMemorySummary = {
+        currentProduct: activeProd?.name || null,
+        gaps: ready(),
+        recentThreads: threadSummaries,
+      };
+    }
     if (!ready().length) Object.assign(facts, factsB());
     const roomId = "v3:" + JSON.stringify([type, id, role]);
     const request = (requests.get(roomId) || 0) + 1;
@@ -544,46 +814,88 @@ Object.assign(methods, {
             ? "当前为离线规则。请核对当前对象的规格、数量、交期和付款条件，未知信息保留待确认；报价需先完成核验。"
             : "当前为离线规则。请查看总管提醒中的实际待办，点击后定位对象；重要操作需由你确认。";
     let result;
+    const at = new Date().toISOString();
     try {
-      result = await agentChat(
+      const data = await jsonApiB(
+        "/api/chat",
         {
-          role,
-          step: state.onboardStep,
-          message,
-          state: {
-            profile,
-            marketId: facts.marketId,
-            categoryId: facts.categoryId,
-            pending: state.pending,
+          method: "POST",
+          body: JSON.stringify({
+            role,
             step: state.onboardStep,
-          },
-          facts,
-          history: room.messages
-            .slice(-10)
-            .map((m) => ({
-              role: m.actor === "user" ? "user" : role,
-              summary: m.text.slice(0, 160),
-            })),
+            message,
+            state: {
+              profile,
+              marketId: facts.marketId,
+              categoryId: facts.categoryId,
+              pending: state.pending,
+              step: state.onboardStep,
+            },
+            facts,
+            history: room.messages
+              .slice(-10)
+              .map((m) => ({
+                role: m.actor === "user" ? "user" : role,
+                summary: String(m.text || "").slice(0, 160),
+              })),
+          }),
         },
-        fallback,
+        10000,
       );
+      if (
+        !objectB(data) ||
+        typeof data.reply !== "string" ||
+        !data.reply.trim() ||
+        !["online", "offline"].includes(data.mode)
+      ) {
+        throw Object.assign(new Error("响应格式无效"), { code: "INVALID_RESPONSE" });
+      }
+      const citations = (Array.isArray(data.citations) ? data.citations : [])
+        .filter((c) => objectB(c) && c.title && safeUrlB(c.url))
+        .slice(0, 8);
+      const warnings = (Array.isArray(data.warnings) ? data.warnings : [])
+        .filter((w) => typeof w === "string")
+        .slice(0, 5);
+      result = {
+        reply: data.mode === "online" ? data.reply : data.reply || fallback,
+        state_patch: data.mode === "online" ? data.state_patch : {},
+        citations,
+        warnings,
+        finish_step: Number.isInteger(data.finish_step) ? data.finish_step : null,
+        mode: data.mode,
+        reason: data.mode === "offline" ? warnings[0] || "" : "",
+      };
     } catch (error) {
+      const reason =
+        error?.name === "AbortError"
+          ? "请求超时（10 秒），请稍后重试。"
+          : error?.status === 429
+            ? "请求过于频繁（429），请稍后重试。"
+            : error?.status === 422
+              ? "请求资料未通过校验（422），请修正输入后重试。"
+              : error?.status === 401 || error?.status === 403
+                ? "身份无效或未登录（" + error.status + "），请重新登录。"
+                : error?.status >= 500
+                  ? "服务端异常（" + error.status + "），请稍后重试。"
+                  : error?.code === "INVALID_RESPONSE"
+                    ? "响应格式异常，请稍后重试。"
+                    : "网络连接失败或服务未启动，请检查服务状态。";
       if (epoch === projectEpochB) {
+        lastChatStatus = { mode: "error", at, reason, role };
         room.messages.push({
           actor: role,
-          text:
-            error.status === 429
-              ? "请求过于频繁，请稍后重试。"
-              : error.status === 422
-                ? "请求资料未通过校验，请检查当前字段。"
-                : "身份无效或权限不足，请重新检查账号。",
+          text: reason,
           mode: "error",
+          at,
+          reason,
+          retryText: message,
         });
         rerender();
       }
       return {
-        reply: "请求未完成，请查看错误提示。",
+        reply: reason,
         mode: "error",
+        reason,
         citations: [],
       };
     }
@@ -593,17 +905,121 @@ Object.assign(methods, {
         state_patch: {},
         reply: "项目已切换，此回复未应用。",
       };
+    lastChatStatus = {
+      mode: result.mode,
+      at,
+      reason: result.reason || "",
+      role,
+    };
     const stale =
       requests.get(roomId) !== request ||
       capturedContext !== contextEpoch ||
       fingerprint !==
         JSON.stringify([state.profile, state.marketId, state.categoryId]);
+    let salesCandidate = undefined;
+    const msgWarnings = stale ? ["上下文已变化，此建议未应用"] : [...(result.warnings || [])];
+    const msgActions = [];
+    if (!stale && role === "sales") {
+      const dates = [...String(message || "").matchAll(/(\d{1,2})\s*月\s*(\d{1,2})\s*[日号]?/g)].map(
+        (m) => ({ m: Number(m[1]), d: Number(m[2]), raw: m[0] }),
+      );
+      const hasArrival = /到货|之前.{0,2}到|前.{0,2}到|交付|送达/.test(message);
+      const dateConflict =
+        dates.length >= 2 &&
+        hasArrival &&
+        (dates[0].m > dates[1].m || (dates[0].m === dates[1].m && dates[0].d > dates[1].d)) &&
+        !/明年|次年|202\d/.test(message);
+      const qtyMatch = String(message || "").match(/(\d+(?:\.\d+)?)\s*(?:件|个|套|条|pcs)/i);
+      const buyerMatch = String(message || "").match(/客户\s*([A-Za-z0-9\u4e00-\u9fa5 _-]{2,30}?)(?:要|想|在|订|买|需要|询)/);
+      if (dateConflict) {
+        msgWarnings.push(
+          "检测到日期冲突：下单/购买日期（" +
+            dates[0].raw +
+            "）晚于要求到货日期（" +
+            dates[1].raw +
+            "）。请先澄清正确年份或日期，澄清前不会保存确定日期或生成草稿。",
+        );
+      } else if (qtyMatch) {
+        const qty = Math.round(Number(qtyMatch[1]));
+        const matchedCustomer =
+          type === "customer" && selected
+            ? selected
+            : buyerMatch
+              ? state.customers.find(
+                  (c) => !c.sample && customerKey(c.name) === customerKey(buyerMatch[1]),
+                )
+              : null;
+        const customerName =
+          matchedCustomer?.name || (buyerMatch ? buyerMatch[1].trim() : "");
+        const prodName =
+          activeProd?.name ||
+          (state.categoryId
+            ? CATEGORIES.find((c) => c.id === state.categoryId)?.name || ""
+            : "");
+        if (qty > 0 && (customerName || matchedCustomer)) {
+          const prodSupCount = activeProd
+            ? (state.uiV2.productSuppliers || []).filter(
+                (r) => r.productId === activeProd.id,
+              ).length
+            : state.suppliers.filter((s) => !s.sample).length;
+          salesCandidate = {
+            id: "cand-" + crypto.randomUUID().slice(0, 8),
+            customerId: matchedCustomer?.id || "",
+            customerName,
+            productId: activeProd?.id || null,
+            productName: prodName || "待确认产品",
+            qty,
+            deliveryDate: dates.length ? dates[dates.length - 1].raw : "",
+            paymentTerms: "",
+            sourceText: String(message).slice(0, 300),
+            gaps: [
+              "单价与汇率未知（保存草稿不等于批准订单）",
+              prodSupCount
+                ? "当前产品有 " + prodSupCount + " 家候选供应商待选"
+                : "当前产品尚无候选供应商",
+            ],
+            confirmed: false,
+          };
+          msgActions.push({
+            type: "goPage",
+            label: prodSupCount ? "选择/核验供应商" : "去供应商发现找厂",
+            page: "suppliers",
+          });
+        }
+      }
+      if (type === "customer" && selected && !selected.sample) {
+        msgActions.push({
+          type: "openEntity",
+          label: "打开客户详情",
+          entityType: "customer",
+          entityId: selected.id,
+        });
+      }
+    }
+    if (!stale && role === "planner" && activeProd) {
+      msgActions.push({
+        type: "focusRole",
+        label: "转交业务员推进供应商与报价",
+        role: "sales",
+      });
+    }
+    if (!stale && role === "ops" && type === "customer" && selected && !selected.sample) {
+      msgActions.push({
+        type: "focusRole",
+        label: "真实询盘转交业务员",
+        role: "sales",
+      });
+    }
     room.messages.push({
       actor: role,
       text: result.reply,
       mode: result.mode,
+      at,
+      reason: result.reason || undefined,
+      candidate: salesCandidate,
+      actions: msgActions.length ? msgActions : undefined,
       citations: result.citations,
-      warnings: stale ? ["上下文已变化，此建议未应用"] : result.warnings,
+      warnings: msgWarnings,
     });
     if (!stale && role === "planner" && type === "global") {
       if (result.mode === "offline") {
@@ -618,6 +1034,26 @@ Object.assign(methods, {
     }
     rerender();
     return clean(result);
+  },
+  confirmSalesCandidate(roomId, candidateId, edited) {
+    const room = state.rooms.find((r) => r.id === roomId);
+    const msg = room?.messages?.find((m) => m.candidate?.id === candidateId);
+    if (!msg?.candidate) throw Error("候选草稿不存在");
+    if (msg.candidate.confirmed) {
+      return {
+        customerId: msg.candidate.customerId,
+        productId: msg.candidate.productId,
+        duplicate: true,
+      };
+    }
+    const created = methods.createSalesOrderDraft({
+      ...msg.candidate,
+      ...edited,
+    });
+    msg.candidate.confirmed = true;
+    msg.candidate.customerId = created.customerId;
+    rerender();
+    return created;
   },
 });
 // Old tools may be reached through compatible forms: enforce the same guards.

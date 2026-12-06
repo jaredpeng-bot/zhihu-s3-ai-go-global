@@ -224,8 +224,8 @@ RICH_STATE = {
     "profile": {"budget": 50000, "time": "part", "risk": "low"},
     "memory": {
         "dialogue_history": [
-            {"actor": "user", "text": "预算 5 万，兼职"},
-            {"actor": "planner", "text": "记下了，还缺市场。"},
+            {"actor": "user", "text": f"脱敏对话 {index}"}
+            for index in range(1, 7)
         ],
         "known": ["budget", "time"],
     },
@@ -239,14 +239,16 @@ RICH_STATE = {
         }
     ],
     "logs": [
-        {"date": "2026-12-06", "actor": "你", "action": "确认个人约束"},
-        {"date": "2026-12-06", "actor": "规划师", "action": "生成初稿"},
+        {"date": "2026-12-06", "actor": "测试用户", "action": f"脱敏日志 {index}"}
+        for index in range(1, 7)
     ],
-    "ideas": {"raw": "做过宠物用品", "tags": ["宠物"]},
+    "ideas": {"raw": "想法1\n想法2\n想法3\n想法4", "tags": ["脱敏"]},
     "orders": [
         {
             "id": "ORD-TEST-01",
-            "buyer": "示例客户",
+            "customerId": "c1",
+            "supplierId": "s1",
+            "buyer": "脱敏客户",
             "quote": {"price": 4.65, "qty": 500, "fx": 7.2},
             "sample": True,
         }
@@ -272,11 +274,21 @@ RICH_STATE = {
 def test_link_current_preserves_full_project_state(monkeypatch):
     _enable_oauth(monkeypatch)
     _mock_provider(monkeypatch)
+    assert len(RICH_STATE["memory"]["dialogue_history"]) == 6
+    assert len(RICH_STATE["logs"]) == 6
+    assert len(RICH_STATE["ideas"]["raw"].splitlines()) == 4
+    assert len(RICH_STATE["orders"]) == 1
+
     with TestClient(app) as client:
         created = client.post("/api/projects", json={"state": RICH_STATE})
         assert created.status_code == 200
         project = created.json()
         original_version = project["version"]
+        with db_session() as conn:
+            before_row = conn.execute(
+                "SELECT state_json FROM projects WHERE id = ?", (project["id"],)
+            ).fetchone()
+        before_state_json = before_row["state_json"]
 
         _start(client)
         assert _callback(client).status_code == 302
@@ -290,8 +302,13 @@ def test_link_current_preserves_full_project_state(monkeypatch):
         assert current.json()["state"] == RICH_STATE
         assert current.json()["version"] == original_version
         assert current.json()["updatedAt"] >= project["updatedAt"]
+        with db_session() as conn:
+            after_row = conn.execute(
+                "SELECT state_json FROM projects WHERE id = ?", (project["id"],)
+            ).fetchone()
+        assert after_row["state_json"] == before_state_json
 
-        # 退出后重新登录，选择载入已有项目，内容仍然一致。
+        # 退出后重新登录，选择载入已有项目，数据库原文仍然一致。
         assert client.post("/api/auth/logout").status_code == 200
         _start(client)
         assert _callback(client).status_code == 302
@@ -301,6 +318,11 @@ def test_link_current_preserves_full_project_state(monkeypatch):
         assert restored.status_code == 200
         assert restored.json()["project"]["id"] == project["id"]
         assert client.get("/api/projects/current").json()["state"] == RICH_STATE
+        with db_session() as conn:
+            restored_row = conn.execute(
+                "SELECT state_json FROM projects WHERE id = ?", (project["id"],)
+            ).fetchone()
+        assert restored_row["state_json"] == before_state_json
 
 
 def test_cancel_does_not_touch_project_state(monkeypatch):

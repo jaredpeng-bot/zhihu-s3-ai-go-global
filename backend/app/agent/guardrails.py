@@ -195,6 +195,66 @@ def _check_urls(
 # =====================================================================
 # 只查“钱”语境，避免误伤年份、HS 编码、步骤号、数量、天数。
 _TEXT_NUM_RE = re.compile(r"(\d+(?:\.\d+)?)\s*(万)?")
+
+# 中文数字金额：五万 / 三万块 / 十五万元。只认带金额单位的写法，
+# “十万火急”“第一”这类没有金额上下文的不会被当成钱。
+_CN_MONEY_RE = re.compile(
+    r"(?P<cn>[零〇一二两三四五六七八九十百千]+)\s*(?P<unit>万元|万|千|元|块)"
+)
+_CN_MONEY_CONTEXT = ("预算", "资金", "成本", "报价", "价格", "运费", "关税", "认证", "毛利", "利润", "定金", "货款")
+_CN_DIGITS = {
+    "零": 0,
+    "〇": 0,
+    "一": 1,
+    "二": 2,
+    "两": 2,
+    "三": 3,
+    "四": 4,
+    "五": 5,
+    "六": 6,
+    "七": 7,
+    "八": 8,
+    "九": 9,
+}
+_CN_UNITS = {"十": 10, "百": 100, "千": 1000}
+
+
+def parse_cn_number(text: str) -> int | None:
+    """把“五万 / 三万五千 / 十五万”解析成整数；解析失败返回 None。"""
+    total = 0
+    section = 0
+    current = 0
+    for char in text:
+        if char in _CN_DIGITS:
+            current = _CN_DIGITS[char]
+        elif char in _CN_UNITS:
+            section += (current or 1) * _CN_UNITS[char]
+            current = 0
+        elif char == "万":
+            total += (section + current or 1) * 10000
+            section = 0
+            current = 0
+        else:
+            return None
+    return total + section + current
+
+
+def _cn_money_matches(value: str):
+    """产出 (start, end, amount)；非金额语境的中文数字跳过。"""
+    for match in _CN_MONEY_RE.finditer(value):
+        unit = match.group("unit")
+        if unit in ("万", "千"):
+            before = value[max(0, match.start() - 8) : match.start()]
+            after = value[match.end() : match.end() + 2]
+            if not any(word in before for word in _CN_MONEY_CONTEXT) and not any(
+                word in after for word in ("元", "块", "预算", "资金", "成本", "价")
+            ):
+                continue
+        amount = parse_cn_number(match.group("cn"))
+        if amount is None:
+            continue
+        multiplier = 10000 if unit == "万元" or unit == "万" else 1000 if unit == "千" else 1
+        yield match.start(), match.end(), amount * multiplier
 _MONEY_RE = re.compile(
     r"(?P<num>\d+(?:\.\d+)?)\s*"
     r"(?P<unit>万元|万|千|元|块|美元|美金|USD|RMB|CNY|¥|￥|\$|€|£|[wk])"
@@ -230,6 +290,8 @@ def _collect_numbers(value: Any, out: set[float]) -> None:
         for number, is_wan in _TEXT_NUM_RE.findall(value):
             amount = float(number) * (10000 if is_wan else 1)
             out.add(round(amount, 4))
+        for _, _, amount in _cn_money_matches(value):
+            out.add(round(float(amount), 4))
     elif isinstance(value, dict):
         for item in value.values():
             _collect_numbers(item, out)
@@ -238,11 +300,29 @@ def _collect_numbers(value: Any, out: set[float]) -> None:
             _collect_numbers(item, out)
 
 
+def sourced_numbers(
+    facts: dict[str, Any],
+    state: dict[str, Any],
+    message: str,
+) -> set[float]:
+    """公开的数字来源集合：facts / state / 用户消息里出现过的金额。"""
+    allowed: set[float] = set()
+    _collect_numbers(facts, allowed)
+    _collect_numbers(state, allowed)
+    _collect_numbers(message, allowed)
+    return allowed
+
+
 def _is_allowed(amount: float, allowed: set[float]) -> bool:
     return any(
         math.isclose(amount, candidate, rel_tol=0.005, abs_tol=0.01)
         for candidate in allowed
     )
+
+
+def is_sourced(amount: float, allowed: set[float]) -> bool:
+    """给 runtime 用：这个数字在 facts / state / 用户消息里出现过吗？"""
+    return _is_allowed(float(amount), allowed)
 
 
 def _check_numbers(
@@ -294,6 +374,16 @@ def _check_numbers(
         if not _is_allowed(amount, allowed):
             spans.append((start, end, "需核验"))
             warnings.append(f"拦截未溯源数字：{match.group(0).strip()}")
+
+    # 中文数字金额（五万 / 三万块）。上下文的“预算五万”会先被
+    # _collect_numbers 收进 allowed，所以只有真正没来源的才会被替换。
+    for start, end, amount in _cn_money_matches(text):
+        if _is_allowed(amount, allowed):
+            continue
+        if any(s <= start < e or s < end <= e for s, e, _ in spans):
+            continue
+        spans.append((start, end, "需核验"))
+        warnings.append(f"拦截未溯源金额：{text[start:end].strip()}")
 
     for start, end, replacement in sorted(spans, reverse=True):
         text = text[:start] + replacement + text[end:]

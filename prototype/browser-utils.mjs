@@ -1,13 +1,25 @@
 // Browser verification uses installed Chrome and Node 22, without npm dependencies.
 import {spawn} from 'node:child_process';
+import {existsSync} from 'node:fs';
 import {mkdtemp, readFile, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 
+const WINDOWS_CANDIDATES = [
+  'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+  'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
+];
+const CHROME_PATH = process.env.CHROME_PATH ||
+  (process.platform === 'win32'
+    ? WINDOWS_CANDIDATES.find((candidate) => existsSync(candidate)) || WINDOWS_CANDIDATES[0]
+    : 'google-chrome');
+
 export const pause = ms => new Promise(resolve => setTimeout(resolve,ms));
 export async function browser(){
   const profile=await mkdtemp(join(tmpdir(),'zhihai-browser-'));
-  const process=spawn('C:/Program Files/Google/Chrome/Application/chrome.exe',[
+  const process=spawn(CHROME_PATH,[
     '--headless=new','--disable-gpu','--no-first-run','--no-default-browser-check',
     '--remote-debugging-port=0','--remote-allow-origins=*',`--user-data-dir=${profile}`,'about:blank'
   ],{windowsHide:true,stdio:'ignore'});

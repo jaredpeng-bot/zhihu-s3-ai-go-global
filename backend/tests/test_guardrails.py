@@ -249,3 +249,48 @@ def test_list_number_after_keyword_is_not_flagged():
     result = check_reply(text)
     assert result.reply == text
     assert result.warnings == []
+
+
+# =====================================================================
+# 中文数字金额（V3 A03）
+# =====================================================================
+
+
+def test_chinese_money_is_blocked_when_unsourced():
+    result = check_reply("建议预算五万，先做小单。")
+    assert "五万" not in result.reply
+    assert "需核验" in result.reply
+    assert any("五万" in warning for warning in result.warnings)
+
+
+def test_chinese_money_is_allowed_from_user_message():
+    result = check_reply("预算五万可以起步。", message="我预算五万，兼职做")
+    assert "五万" in result.reply
+    assert not any("五万" in warning for warning in result.warnings)
+
+
+def test_chinese_money_is_allowed_from_state():
+    result = check_reply(
+        "预算五万可以起步。",
+        state={"profile": {"budget": 50000}},
+    )
+    assert "五万" in result.reply
+
+
+def test_chinese_money_without_money_context_is_not_flagged():
+    # “十万个为什么”不是金额，不能误伤
+    text = "十万个为什么里也有答案。"
+    result = check_reply(text)
+    assert result.reply == text
+
+
+def test_chinese_money_with_yuan_unit_is_blocked():
+    result = check_reply("成本三万块。")
+    assert "三万块" not in result.reply
+    assert "需核验" in result.reply
+
+
+def test_percentage_is_a_documented_gap():
+    # V3 已知边界：百分比不在金额护栏里，先用测试记录，不假装已覆盖。
+    result = check_reply("毛利率大约 30%。")
+    assert "30%" in result.reply

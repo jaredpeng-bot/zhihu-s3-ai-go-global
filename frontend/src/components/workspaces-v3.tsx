@@ -75,6 +75,7 @@ export function CustomerWorkspace({
   actions,
   onAdd,
   onImport,
+  initialTab,
 }: {
   view: ProjectView;
   engine: TradeEngine;
@@ -82,8 +83,11 @@ export function CustomerWorkspace({
   actions: Actions;
   onAdd: () => void;
   onImport: () => void;
+  initialTab?: string;
 }) {
-  const [tab, setTab] = useState(customers.length ? "customers" : "methods"),
+  const [tab, setTab] = useState(
+      initialTab || (customers.length ? "customers" : "methods"),
+    ),
     [preview, setPreview] = useState(false),
     [keywords, setKeywords] = useState(""),
     [queries, setQueries] = useState("");
@@ -327,6 +331,8 @@ export function SupplierWorkspace({
     [query, setQuery] = useState(""),
     [regionHint, setRegionHint] = useState(""),
     [planOpen, setPlanOpen] = useState(false);
+  // 旧「样品与核验」入口并入供应商管理/详情，不再保留独立标签。
+  const activeTab = tab === "samples" ? "manage" : tab;
   const currentMarket = view.onboarding.marketConfirmed
     ? view.markets.find((m) => m.id === view.state.marketId)
     : null;
@@ -352,12 +358,11 @@ export function SupplierWorkspace({
         items={[
           ["discover", "发现与比选"],
           ["manage", "供应商管理"],
-          ["samples", "样品与核验"],
         ]}
-        value={tab}
+        value={activeTab}
         onChange={setTab}
       />
-      {tab === "discover" && (
+      {activeTab === "discover" && (
         <section className="surface task-surface supplier-guide">
           <div className="section-heading">
             <div>
@@ -446,6 +451,13 @@ export function SupplierWorkspace({
           )}
         </section>
       )}
+      {activeTab === "discover" && (
+        <p className="inline-note">
+          本页只帮助寻找与询价；需要录入工厂时，请切到「供应商管理」新建。
+        </p>
+      )}
+      {activeTab === "manage" && (
+        <>
       <div className="table-toolbar">
         <label className="search-field">
           <Search size={14} />
@@ -523,6 +535,8 @@ export function SupplierWorkspace({
           action="添加供应商"
           onClick={onAdd}
         />
+      )}
+        </>
       )}
     </>
   );
@@ -700,7 +714,7 @@ export function OverviewV3({
                   ? "把找到的客户记录下来。"
                   : "继续跟进报价与订单。"}
         </h2>
-        <p>每一步共享同一份项目资料。AI 整理建议，由你确认重要选择。</p>
+        <p>每一步共享同一份项目资料。</p>
         <Button variant="default" onClick={() => actions.go(next)}>
           继续下一步
           <ArrowRight size={14} />

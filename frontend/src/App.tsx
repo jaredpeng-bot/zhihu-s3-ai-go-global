@@ -1,4 +1,5 @@
 import {
+  type CSSProperties,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -113,6 +114,12 @@ const navigation = [
   { id: "analytics", label: "数据分析", en: "Analytics", icon: Activity },
   { id: "profile", label: "个人档案", en: "My profile", icon: FileText },
 ];
+type TermAnchor = {
+  id: string;
+  rect?: { x: number; y: number; width: number; height: number };
+  el?: HTMLElement;
+};
+
 export default function App() {
   const frame = useRef<HTMLIFrameElement>(null);
   const [engine, setEngine] = useState<TradeEngine | null>(null),
@@ -148,7 +155,9 @@ export default function App() {
       role: string;
       serial: number;
     } | null>(null);
-  const [term, setTerm] = useState<string | null>(null);
+  const [term, setTerm] = useState<TermAnchor | null>(null);
+  const termPop = useRef<HTMLDivElement>(null);
+  const [customerTab, setCustomerTab] = useState<string | null>(null);
   const projectSeen = useRef<string | undefined>(undefined),
     initialPage = useRef(false);
   const importInput = useRef<HTMLInputElement>(null);
@@ -173,7 +182,7 @@ export default function App() {
     en: page === "onboarding" ? "Getting started" : "Settings",
     icon: Settings2,
   };
-  const glossaryEntry = view?.glossary.find((item) => item.id === term);
+  const glossaryEntry = view?.glossary.find((item) => item.id === term?.id);
   const navigate = useCallback(
     (id: string) => {
       setPage(id);
@@ -207,7 +216,28 @@ export default function App() {
     if (id) projectSeen.current = id;
   }, [view?.meta.id, !!view]);
   useEffect(() => {
-    const handle = (e: Event) => setTerm((e as CustomEvent<string>).detail);
+    const handle = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (typeof detail === "string") {
+        setTerm({ id: detail });
+        return;
+      }
+      if (!detail || typeof detail.id !== "string") return;
+      let rect = detail.rect;
+      const frameEl = frame.current;
+      if (rect && detail.fromIframe && frameEl) {
+        const box = frameEl.getBoundingClientRect();
+        const scaleX = box.width / (frameEl.clientWidth || box.width);
+        const scaleY = box.height / (frameEl.clientHeight || box.height);
+        rect = {
+          x: box.left + rect.x * scaleX,
+          y: box.top + rect.y * scaleY,
+          width: rect.width * scaleX,
+          height: rect.height * scaleY,
+        };
+      }
+      setTerm({ id: detail.id, rect });
+    };
     window.addEventListener("trade:glossary", handle);
     const flush = () => engine?.invoke("flushLifecycle");
     window.addEventListener("pagehide", flush);
@@ -216,10 +246,44 @@ export default function App() {
       window.removeEventListener("pagehide", flush);
     };
   }, [engine]);
+
+  const closeTerm = useCallback(() => {
+    const el = term?.el;
+    setTerm(null);
+    requestAnimationFrame(() => {
+      if (el?.isConnected) el.focus();
+    });
+  }, [term]);
+
+  useEffect(() => {
+    if (!term) return;
+    const onDown = (event: MouseEvent) => {
+      if (!termPop.current?.contains(event.target as Node)) closeTerm();
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") closeTerm();
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [term, closeTerm]);
   const openWorkflow = useCallback(
     (nav: string, tab?: string, id?: string) => {
       if (nav === "profile" || nav === "onboard") {
         navigate(nav === "profile" ? "profile" : "onboarding");
+        return;
+      }
+      // 旧入口兼容：渠道并入获客页，多角色协作并入右侧 AI 团队。
+      if (nav === "channels" || nav === "acquire") {
+        setCustomerTab("methods");
+        navigate("customers");
+        return;
+      }
+      if (nav === "team") {
+        setCopilot(true);
         return;
       }
       if (!engine) return;
@@ -734,6 +798,7 @@ export default function App() {
                       engine={engine}
                       customers={customers}
                       actions={actions}
+                      initialTab={customerTab || undefined}
                       onAdd={() => setAddOpen(true)}
                       onImport={() => importInput.current?.click()}
                     />
@@ -915,7 +980,7 @@ export default function App() {
                           ))}
                       </section>
                       <section className="settings-section">
-                        <h3>业务工具与使用说明</h3>
+                        <h3>业务工具与参考</h3>
                         <p>
                           客户表格支持搜索、筛选、排序、显示列、阶段编辑和批量操作。快捷键
                           Ctrl / ⌘ K 搜索；Shift + Enter 在 AI 输入中换行。
@@ -927,14 +992,6 @@ export default function App() {
                           </Button>
                           <Button onClick={() => openWorkflow("wiki")}>
                             外贸术语与参考
-                            <ArrowUpRight />
-                          </Button>
-                          <Button onClick={() => openWorkflow("channels")}>
-                            渠道管理
-                            <ArrowUpRight />
-                          </Button>
-                          <Button onClick={() => openWorkflow("team")}>
-                            多角色协作
                             <ArrowUpRight />
                           </Button>
                           <Button onClick={loadDemo}>查看只读示例</Button>
@@ -970,10 +1027,6 @@ export default function App() {
         </main>
         <footer className="workspace-footer">
           <span>知海 · Trade with clarity.</span>
-          <span>
-            <span className="footer-dot" />
-            重要操作由你确认 · 不自动外发
-          </span>
         </footer>
       </div>
       {copilot && (
@@ -988,7 +1041,16 @@ export default function App() {
           onContext={() =>
             contextEntity ? openEntity(contextEntity) : navigate("profile")
           }
-          onTerm={setTerm}
+          onTerm={(id, el) => {
+            const r = el?.getBoundingClientRect();
+            setTerm({
+              id,
+              el,
+              rect: r
+                ? { x: r.x, y: r.y, width: r.width, height: r.height }
+                : undefined,
+            });
+          }}
           notify={notify}
         />
       )}
@@ -1278,25 +1340,58 @@ export default function App() {
           </div>
         </SheetContent>
       </Sheet>
-      <Sheet
-        open={!!glossaryEntry}
-        onOpenChange={(open) => !open && setTerm(null)}
-      >
-        <SheetContent title={glossaryEntry?.title || "外贸术语"}>
-          {glossaryEntry && (
-            <div className="customer-form">
-              <h2>{glossaryEntry.title}</h2>
-              <p>{glossaryEntry.plain}</p>
-              <h3>术语说明</h3>
-              <p>{glossaryEntry.standard}</p>
-              <div className="form-note">
-                <ShieldCheck size={15} />
-                离线词条参考，实际交易规则与费用需独立核验。
+      {term &&
+        glossaryEntry &&
+        (() => {
+          const pad = 8;
+          const width = Math.min(320, innerWidth - pad * 2);
+          const rect = term.rect;
+          const style: CSSProperties = rect
+            ? {
+                width,
+                left: Math.max(
+                  pad,
+                  Math.min(
+                    rect.x + rect.width / 2 - width / 2,
+                    innerWidth - width - pad,
+                  ),
+                ),
+                ...(rect.y > 240
+                  ? { top: rect.y - 10, transform: "translateY(-100%)" }
+                  : { top: rect.y + rect.height + 10 }),
+              }
+            : {
+                width,
+                left: "50%",
+                top: "50%",
+                transform: "translate(-50%, -50%)",
+              };
+          return (
+            <div
+              className="glossary-popover"
+              role="dialog"
+              aria-label={glossaryEntry.title}
+              style={style}
+              ref={termPop}
+            >
+              <div className="glossary-popover-head">
+                <b>{glossaryEntry.title}</b>
+                <button
+                  className="icon-button"
+                  aria-label="关闭术语解释"
+                  onClick={closeTerm}
+                >
+                  <X size={14} />
+                </button>
               </div>
+              <p>{glossaryEntry.plain}</p>
+              <details>
+                <summary>术语说明</summary>
+                <p>{glossaryEntry.standard}</p>
+              </details>
             </div>
-          )}
-        </SheetContent>
-      </Sheet>
+          );
+        })()}
       {workflow && (
         <>
           <button

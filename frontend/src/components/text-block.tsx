@@ -5,7 +5,7 @@ export function TextBlock({
   terms = [],
 }: {
   text: string;
-  onTerm: (id: string) => void;
+  onTerm: (id: string, el?: HTMLElement) => void;
   terms: { id: string; title: string }[];
 }) {
   function vocabulary(value: string): ReactNode {
@@ -21,7 +21,7 @@ export function TextBlock({
           <button
             className="term-inline"
             key={i}
-            onClick={() => onTerm(term.id)}
+            onClick={(event) => onTerm(term.id, event.currentTarget)}
           >
             {part}
           </button>

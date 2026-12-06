@@ -110,6 +110,27 @@ try {
     'customer workspace keeps exactly three tabs',
   );
 
+  await clickNav('供应商与发现');
+  check(
+    await waitFor(
+      '["发现与比选","供应商管理"].every((label) => document.body.textContent.includes(label))',
+    ),
+    'supplier workspace keeps discovery and management tabs',
+  );
+  check(
+    await waitFor('!document.body.textContent.includes("样品与核验")'),
+    'supplier workspace drops the samples tab',
+  );
+  check(
+    await waitFor('!document.body.textContent.includes("添加供应商")'),
+    'supplier discovery does not offer creation',
+  );
+  await clickButton('供应商管理');
+  check(
+    await waitFor('document.body.textContent.includes("添加供应商")'),
+    'supplier management offers creation',
+  );
+
   await clickNav('市场与选品');
   check(
     await waitFor('document.body.textContent.includes("PRODUCT WORKSPACE")'),

@@ -214,6 +214,7 @@ try {
   );
   await close();
   await button("供应商与发现");
+  await button("供应商管理");
   await button("添加供应商");
   for (const [label, value] of [
     ["供应商名称", "Harbor Manufacturing"],

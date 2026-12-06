@@ -104,6 +104,7 @@ try {
     "客户与发现统一承接线索、询盘和触达；演示客户由用户录入，不是真实买家。",
   );
   await button("供应商与发现");
+  await button("供应商管理");
   await button("添加供应商");
   for (const [label, value] of [
     ["供应商名称", "Harbor Demo Factory（演示）"],

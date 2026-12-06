@@ -63,6 +63,10 @@ export interface ProjectView {
     known: string[];
     marketConfirmed: boolean;
     categoryConfirmed: boolean;
+    entryAnswered?: boolean;
+    experience?: "new" | "experienced";
+    status?: "not_started" | "in_progress" | "completed";
+    completedAt?: string | null;
   };
   paths: any[];
   glossary: { id: string; title: string; plain: string; standard: string }[];
@@ -124,7 +128,8 @@ export const bridgeScript = String.raw`
  ${v3Commands}
  window.TradeBridge={snapshot:()=>current,subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn);},invoke(name,...args){if(!Object.hasOwn(methods,name))throw Error('Unknown operation');return methods[name](...args);}};
  sendPlanner5=async function(inputId='startInput',scrollId='startScroll'){const text=document.getElementById(inputId)?.value.trim();if(!text||busyChatsB.has('planner'))return;busyChatsB.add('planner');try{await methods.chat('planner',text,null);scrollChat4(scrollId);}finally{busyChatsB.delete('planner');}};
- const openTerm=openWiki;openWiki=function(key,push=true){openTerm(key,push);window.parent.dispatchEvent(new CustomEvent('trade:glossary',{detail:key}));};
+ let lastTermRect=null;document.addEventListener('click',function(e){let t=e.target&&e.target.closest?e.target.closest('.term-auto,.term-link'):null;if(t){let r=t.getBoundingClientRect();lastTermRect={x:r.x,y:r.y,width:r.width,height:r.height};}},true);
+ const openTerm=openWiki;openWiki=function(key,push=true){openTerm(key,push);window.parent.dispatchEvent(new CustomEvent('trade:glossary',{detail:{id:key,rect:lastTermRect,fromIframe:true}}));};
  state.guideDone=true;update();
 })();`;
 // Preserve the original engine and data shapes. React receives read-only snapshots;

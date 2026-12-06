@@ -11,12 +11,23 @@ import { Button } from "./ui/button";
 import { TextBlock } from "./text-block";
 import type { ProjectView, TradeEngine } from "../engine";
 import type { Actions, Entity } from "./workspaces-v3";
-const roles = [
+const allRoles: [string, string][] = [
   ["planner", "规划师"],
   ["ops", "运营"],
   ["sales", "业务员"],
   ["boss", "总管"],
 ];
+
+// 新手起步进行中只开放规划师；完成后（或老项目、跳过起步）开放全部角色。
+export function onboardingLocked(view: ProjectView | null): boolean {
+  return view?.onboarding?.status === "in_progress";
+}
+
+export function availableRoles(view: ProjectView | null): [string, string][] {
+  return onboardingLocked(view)
+    ? allRoles.filter(([id]) => id === "planner")
+    : allRoles;
+}
 const defaults: Record<string, string> = {
   onboarding: "planner",
   profile: "planner",
@@ -43,7 +54,7 @@ export function Copilot({
   context: Entity | null;
   actions?: Actions;
   onClose: () => void;
-  onTerm: (id: string) => void;
+  onTerm: (id: string, el?: HTMLElement) => void;
   onContext: () => void;
   focusRequest: { role: string; serial: number } | null;
   notify: (s: string) => void;
@@ -52,9 +63,17 @@ export function Copilot({
     [drafts, setDrafts] = useState<Record<string, string>>({}),
     [busy, setBusy] = useState<Record<string, boolean>>({}),
     [newReply, setNewReply] = useState(false);
+  const roleList = availableRoles(view);
   const recommendedRole = (context ? "sales" : defaults[page]) || "boss";
-  const role = pinnedRole || recommendedRole,
-    type = context?.type || "global",
+  const role =
+    pinnedRole && roleList.some(([id]) => id === pinnedRole)
+      ? pinnedRole
+      : roleList.some(([id]) => id === recommendedRole)
+        ? recommendedRole
+        : "planner";
+  const activePinnedRole =
+    pinnedRole && roleList.some(([id]) => id === pinnedRole) ? pinnedRole : null;
+  const type = context?.type || "global",
     id = context?.id || "";
   const formatTime = (iso?: string) => {
     if (!iso) return "";
@@ -84,7 +103,10 @@ export function Copilot({
     : null;
   useEffect(() => {
     if (!focusRequest) return;
-    setPinnedRole(focusRequest.role);
+    const allowed = availableRoles(view).some(
+      ([id]) => id === focusRequest.role,
+    );
+    setPinnedRole(allowed ? focusRequest.role : "planner");
     requestAnimationFrame(() => input.current?.focus());
   }, [focusRequest]);
   useEffect(() => {
@@ -153,7 +175,7 @@ export function Copilot({
         </button>
       </header>
       <nav className="ai-role-tabs" aria-label="AI 角色">
-        {roles.map(([id, label]) => (
+        {roleList.map(([id, label]) => (
           <button
             key={id}
             aria-pressed={role === id}
@@ -167,11 +189,14 @@ export function Copilot({
           </button>
         ))}
       </nav>
+      {roleList.length === 1 && (
+        <p className="ai-role-note">完成新手起步后解锁运营、业务员与总管。</p>
+      )}
       <div className="copilot-session">
         <span>
-          {roles.find((r) => r[0] === role)?.[1]} ·{" "}
-          {pinnedRole ? "已固定" : "推荐角色"}
-          {pinnedRole && pinnedRole !== recommendedRole && (
+          {roleList.find((r) => r[0] === role)?.[1]} ·{" "}
+          {activePinnedRole ? "已固定" : "推荐角色"}
+          {activePinnedRole && activePinnedRole !== recommendedRole && (
             <button
               className="text-button"
               style={{ marginLeft: 6, fontSize: 11 }}
@@ -270,7 +295,7 @@ export function Copilot({
             <p>
               {role === "planner"
                 ? "说出预算、时间和资源，候选信息确认后才写入档案。"
-                : "读取当前上下文；缺少证据会明确说明，重要操作由你确认。"}
+                : "读取当前上下文；缺少证据会直接说明。"}
             </p>
             <div className="quick-prompts">
               {(role === "planner"
@@ -299,7 +324,7 @@ export function Copilot({
             <small className="message-actor">
               {m.actor === "user"
                 ? "你"
-                : roles.find((r) => r[0] === role)?.[1]}
+                : roleList.find((r) => r[0] === role)?.[1]}
             </small>
             <TextBlock
               text={m.text || ""}
@@ -495,9 +520,6 @@ export function Copilot({
           </div>
         </div>
       </div>
-      <small className="copilot-footnote">
-        AI 建议需核验 · 重要操作由你确认
-      </small>
     </aside>
   );
 }

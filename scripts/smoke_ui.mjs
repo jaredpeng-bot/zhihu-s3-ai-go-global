@@ -38,32 +38,69 @@ try {
   }
   check(ready, 'React workspace and TradeBridge mount');
 
+  // 全新项目会先出现“是否第一次做外贸”的入口闸门；等它渲染出来再跳过。
+  const gateVisible = await waitFor('document.body.innerText.includes("你是第一次做外贸吗")', 40);
+  if (gateVisible) {
+    await page.evaluate(
+      `Array.from(document.querySelectorAll('button')).find((item) => item.textContent.trim() === '已有经验 / 跳过')?.click()`,
+    );
+    await waitFor('!document.body.innerText.includes("你是第一次做外贸吗")', 40);
+  }
+
   check(
     await page.evaluate('document.querySelectorAll(".nav-link").length >= 7'),
     'sidebar renders at least 7 navigation entries',
   );
   check(
-    await page.evaluate('document.body.textContent.includes("新手起步")'),
-    'onboarding entry is visible',
+    await page.evaluate(
+      `['工作概览','客户与发现','供应商与发现','订单追踪'].every((label) =>
+        Array.from(document.querySelectorAll('.nav-link')).some((link) => link.textContent.includes(label)))`,
+    ),
+    'V3 navigation labels are present',
   );
 
-  await page.evaluate(
-    `Array.from(document.querySelectorAll('button')).find((button) => button.textContent.trim() === '客户管理')?.click()`,
-  );
-  await pause(400);
+  const clickButton = async (label) => {
+    await page.evaluate(
+      `Array.from(document.querySelectorAll('button')).find((button) => button.textContent.trim() === ${JSON.stringify(label)})?.click()`,
+    );
+    await pause(250);
+  };
+  const clickNav = async (label) => {
+    await page.evaluate(
+      `(() => { const link = Array.from(document.querySelectorAll('.nav-link')).find((item) => item.textContent.trim() === ${JSON.stringify(label)}); if (!link) throw new Error('nav missing: ' + ${JSON.stringify(label)}); link.click(); })()`,
+    );
+    await pause(300);
+  };
+  async function waitFor(expression, attempts = 40) {
+    for (let i = 0; i < attempts; i += 1) {
+      try {
+        if (await page.evaluate(expression)) return true;
+      } catch (_) {
+        // The render tree may change between polls.
+      }
+      await pause(100);
+    }
+    return false;
+  }
+
+  await clickNav('客户与发现');
   check(
-    await page.evaluate('!!document.querySelector(".business-table")'),
-    'customer table renders',
+    await waitFor('document.body.textContent.includes("运营教获客")'),
+    'customer workspace opens with the acquisition tab',
   );
 
-  // 打开一次报价工作台，确认旧引擎 iframe 能被唤起（不提交任何业务动作）。
-  await page.evaluate(
-    `Array.from(document.querySelectorAll('button')).find((button) => button.textContent.trim() === '报价与订单')?.click()`,
-  );
-  await pause(300);
+  await clickButton('客户');
+  await waitFor('document.body.textContent.includes("只读示例")');
+  await clickButton('只读示例');
   check(
-    await page.evaluate('document.body.textContent.includes("报价")'),
-    'orders page is reachable',
+    await waitFor('document.querySelectorAll(".business-table tbody tr").length > 0'),
+    'read-only sample customers render',
+  );
+
+  await clickNav('订单追踪');
+  check(
+    await waitFor('!!document.querySelector(\'select[aria-label="报价客户"]\')'),
+    'order workspace shows the quote customer selector',
   );
 
   check(errors.length === 0, 'no uncaught page exceptions' + (errors.length ? ': ' + errors.join(' | ') : ''));

@@ -47,6 +47,8 @@
 - `public-oauth-report.md`：真实知乎授权、绑定、退出验收及项目内容覆盖问题。
 - `public-api-report.md`：新后端 9/9 公网复测、Docker 重启持久化 8/8，以及 2026-12-05 匿名流程 11/11 历史结果。
 - `integration-handoff.md`：A／B／队长的修复与验收交接。
+- `v3-c-worklog.md`：V3 C01–C04 的任务、提交、测试和边界。
+- `v3-pr-oauth-checklist.md`：可复制的 PR 正文与 8 项真实 OAuth 验收清单。
 - `ci-request.md`：CI 增补请求的历史记录；PR #4 已实际通过相关检查。
 - `../../data/knowledge.json` 与 `../../data/knowledge_report.md`：正式证据库及覆盖报告。
 

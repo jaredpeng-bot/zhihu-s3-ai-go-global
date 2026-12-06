@@ -27,13 +27,13 @@
 
 ```json
 {
-  "version": 3,
+  "version": 2,
   "profile": {
     "budget": 50000,
-    "time": "part-time",
-    "risk": "conservative",
-    "language": "en",
-    "supplyChain": "none"
+    "time": "part",
+    "english": "ok",
+    "supply": "none",
+    "risk": "low"
   },
   "facts": {
     "marketId": "DE",
@@ -58,6 +58,22 @@
 }
 ```
 
+字段枚举（前后端唯一口径，2026-12-06 起）：
+
+| 字段 | 取值 |
+|---|---|
+| `profile.budget` | 正整数（元）或 `null`（未知，不得用 0 或示例值填充） |
+| `profile.time` | `full` / `part` / `weekend` |
+| `profile.english` | `ok` / `need_translate` |
+| `profile.supply` | `none` / `1688` / `factory` |
+| `profile.risk` | `low` / `mid` / `high` |
+| `profile.market` | `eu` / `us` / `sea` / `me` / `any` |
+| `profile.travel` | `true` / `false` |
+| `marketId` | `DE` / `US` / `VN` / `SA` / `ID` |
+| `categoryId` | `pet-leash` / `fabric-box` / `silicone-mat` / `phone-case` / `earbuds` / `glass-jar` / `perfume` / `toy-blocks` / `furniture` |
+
+旧文档里的 `part-time`、`conservative`、`language`、`supplyChain` 都是错的，前端实际用上表；出现旧值按未知处理，不映射成新值。
+
 规则：
 
 - `profile` / `facts` / `pending` / `decisions` / `marketId` / `categoryId` / `step` 可写；`version` / `updatedAt` 服务端维护；`history` 只存最近 6–10 条摘要（不存全文）。
@@ -74,6 +90,35 @@
 - `workspace.version` 是前端本地格式版本，与项目乐观锁版本无关；乐观锁仍使用响应中的 `version` 和请求中的 `base_version`。
 - 不向 /api/chat 发送 workspace；角色 state_patch 白名单不包含 workspace。
 - workspace 内的示例标记和事实来源必须保留；其中的记录不等同于已核验事实。
+
+### 2.2 workspace 增量字段（V3，A 已批准，2026-12-06）
+
+只在 `workspace.uiV2` 内做增量，**不升 `workspace.version`、不改 ProjectState 顶层**：
+
+```json
+{
+  "uiV2": {
+    "onboarding": {
+      "entryAnswered": true,
+      "experience": "new | experienced",
+      "status": "not_started | in_progress | completed",
+      "completedAt": "2026-12-06T18:00:00+08:00"
+    },
+    "notificationMeta": {
+      "profile-missing:c12": {
+        "readAt": "2026-12-06T18:00:00+08:00",
+        "manualDoneAt": null,
+        "manualDoneReason": ""
+      }
+    }
+  }
+}
+```
+
+- 缺失字段按默认值补齐（`entryAnswered=false`、`status=not_started`）；重复迁移必须幂等，不覆盖已有值。
+- `notificationMeta` 只存"已读 / 人工标记已处理"的元数据；提醒本身由事实规则派生，不落库。
+- 这些字段只经 `/api/projects/*` 的 JSON 保存，**不进入 `/api/chat`**，也不在 `state_patch` 白名单里。
+- 旧项目没有这些字段时保持可读；不允许用默认值反推"用户已确认"。
 
 ## 3. 健康检查
 
@@ -124,7 +169,7 @@
 {
   "reply": "先别选品。你的预算和时间只够走一条轻路径……",
   "state_patch": {
-    "profile": { "budget": 50000, "risk": "conservative" },
+    "profile": { "budget": 50000, "risk": "low" },
     "marketId": "DE",
     "pending": { "categoryId": "pet-leash" }
   },

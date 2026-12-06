@@ -34,6 +34,10 @@
 4. 状态只有一份 `ProjectState`：浏览器 localStorage 是兜底，SQLite `projects.state_json` 是主档；不要造第三份。
 5. 每个数字/引用要么能点回来源，要么标「示例」；回放必须标「回放」，不得冒充实时。
 6. 每个任务必须有可执行验收：`pytest` / `scripts/check.ps1` / 截图 / 接口 curl。
+   - 后端：`cd backend && python -m pytest -q`
+   - 前端：`cd frontend && npm ci && npm run typecheck && npm run build`，再 `git diff --exit-code -- prototype/index_v5.html`
+   - UI 冒烟：启动后端后 `TEST_BASE_URL=http://127.0.0.1:8770/ node scripts/smoke_ui.mjs`；完整回归 `node frontend/tests/browser.mjs`
+   - 浏览器自动探测 Chrome/Edge，也可用 `CHROME_PATH` 指定；CI 的 `ui-smoke` job 用 Node 22 + `google-chrome`。
 7. 密钥只放 `.env` 或部署平台 Secret；不进前端、不进 Git、不进日志。
 
 ## 4. 当前接口（详见 `docs/02_CONTRACTS.md`）

@@ -9,6 +9,7 @@
 """
 
 import json
+from urllib.error import HTTPError
 
 from app.agent.runtime import ALL_SCHEMAS, build_messages, run_chat
 from app.models import ChatRequest
@@ -307,3 +308,83 @@ def test_other_tools_do_not_set_finish_step():
     result = run_chat(make_payload(step=2), [], llm=llm)
 
     assert result.finish_step is None
+
+
+# =====================================================================
+# 数字来源与错误语义（V3 A03）
+# =====================================================================
+
+
+def test_unsourced_budget_patch_is_dropped():
+    llm = FakeLLM(
+        [
+            tool_response("update_profile", {"budget": 99999, "time": "part"}),
+            text_response("记下了。"),
+        ]
+    )
+    result = run_chat(make_payload(message="我想做外贸"), [], llm=llm)
+
+    assert "budget" not in result.state_patch.get("profile", {})
+    assert result.state_patch["profile"]["time"] == "part"
+    assert any("预算" in warning for warning in result.warnings)
+
+
+def test_sourced_budget_patch_is_kept():
+    llm = FakeLLM(
+        [
+            tool_response("update_profile", {"budget": 50000}),
+            text_response("记下了。"),
+        ]
+    )
+    result = run_chat(make_payload(message="我预算五万，兼职做"), [], llm=llm)
+
+    assert result.state_patch["profile"]["budget"] == 50000
+
+
+def test_llm_rate_limit_has_explicit_warning():
+    error = HTTPError(
+        "https://api.example.com/chat",
+        429,
+        "Too Many Requests",
+        None,
+        None,
+    )
+    llm = FakeLLM([error])
+    result = run_chat(make_payload(), [], llm=llm)
+
+    assert result.mode == "offline"
+    assert any("限流" in warning for warning in result.warnings)
+
+
+def test_role_prompt_files_are_used():
+    markers = {"boss": "领路总管", "sales": "外贸业务员", "ops": "外贸运营"}
+    for role, marker in markers.items():
+        payload = ChatRequest(
+            role=role,
+            step=1,
+            message="hi",
+            state={},
+            facts={},
+            history=[],
+        )
+        messages = build_messages(payload, [])
+        assert marker in messages[0]["content"]
+
+
+def test_facts_context_is_sent_to_model():
+    payload = ChatRequest(
+        role="sales",
+        step=1,
+        message="这个客户下一步做什么？",
+        state={},
+        facts={
+            "context": {
+                "entityType": "customer",
+                "entityId": "c1",
+                "summary": "PawCraft 德国 待报价",
+            }
+        },
+        history=[],
+    )
+    messages = build_messages(payload, [])
+    assert "PawCraft" in messages[1]["content"]

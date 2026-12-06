@@ -101,7 +101,7 @@ from urllib.request import Request, urlopen
 
 from ..config import AGENT_MODE, BASE_DIR, LLM_API_KEY, LLM_BASE_URL, LLM_MODEL
 from ..models import ChatRequest, ChatResponse, Citation
-from .guardrails import check_reply
+from .guardrails import check_reply, is_sourced, sourced_numbers
 from .tools import UPDATE_PROFILE_SCHEMA, ToolResult, update_profile
 from .tools_selection import (
     MARK_STEP_DONE_SCHEMA,
@@ -610,9 +610,18 @@ def run_chat(
 
         try:
             raw = llm(messages, ALL_SCHEMAS)
-        except Exception:  # noqa: BLE001 - 模型失败必须降级，不能 500
+        except Exception as exc:  # noqa: BLE001 - 模型失败必须降级，不能 500
             trace.event("error", kind="llm_exception")
-            result = _offline(payload, "模型调用失败，已回退到离线规则")
+            status = getattr(exc, "code", None)
+            if status == 429:
+                warning = "模型限流，请稍后重试；本次已回退离线规则"
+            elif status in (401, 403):
+                warning = "模型鉴权失败，请检查服务端密钥；本次已回退离线规则"
+            elif isinstance(status, int) and status >= 500:
+                warning = "模型服务异常，本次已回退离线规则"
+            else:
+                warning = "模型调用失败，已回退到离线规则"
+            result = _offline(payload, warning)
             trace.event(
                 "final",
                 mode=result.mode,
@@ -670,6 +679,25 @@ def run_chat(
                     result = TOOLS[name](args, state)
                 except Exception:  # noqa: BLE001 - 单个工具坏了不能拖垮整轮
                     result = ToolResult(ok=False, error=f"工具执行失败：{name}")
+
+            # 数字来源闸：模型可以把用户说过的数字整理成候选，但不能凭空
+            # 给预算。用户消息、facts、已确认 state 里都没有的预算，直接拦掉。
+            if result.ok and name == "update_profile":
+                profile_patch = result.patch.get("profile")
+                if isinstance(profile_patch, dict) and "budget" in profile_patch:
+                    allowed = sourced_numbers(payload.facts, state, payload.message)
+                    if not is_sourced(profile_patch["budget"], allowed):
+                        rest = {
+                            key: value
+                            for key, value in profile_patch.items()
+                            if key != "budget"
+                        }
+                        warnings.append("拦截未溯源预算候选：预算没有出现在用户消息或已确认资料里")
+                        result = (
+                            ToolResult(ok=True, patch={"profile": rest})
+                            if rest
+                            else ToolResult(ok=False, error="预算缺少来源，未写入候选")
+                        )
 
             trace.event(
                 "tool_result",

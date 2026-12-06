@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {browser,pause} from '../../prototype/browser-utils.mjs';
+const base=process.env.TEST_BASE_URL || 'http://127.0.0.1:8770/';
 const b=await browser();let checks=0;
 const check=(v,text)=>{assert.ok(v,text);checks++;console.log('PASS '+text)};
 const out=new URL('../../docs/demo/premium-v2/',import.meta.url);await mkdir(out,{recursive:true});
 try{
  const errors=[];b.cdp.on(e=>{if(e.method==='Runtime.exceptionThrown')errors.push(e.params.exceptionDetails.exception?.description||e.params.exceptionDetails.text)});
  const p=await b.page();await p.send('Emulation.setDeviceMetricsOverride',{width:1600,height:1000,deviceScaleFactor:1,mobile:false});
- await p.send('Page.navigate',{url:'http://127.0.0.1:8770/'});
+ await p.send('Page.navigate',{url:base});
  let ready=false;for(let i=0;i<120;i++){await pause(100);if(await p.evaluate('!!document.getElementById("trade-engine")?.contentWindow?.TradeBridge')){ready=true;break}}
  if(!ready)throw Error('Workspace failed to initialize: '+JSON.stringify(errors));
  await pause(300);
@@ -59,7 +60,7 @@ try{
  check(await p.evaluate(`${bridge}.snapshot().state.marketId==='VN'`),'AI confirmation updates actual business state');
   const projectCode=await p.evaluate(`${bridge}.snapshot().meta.code`);await p.evaluate(`${bridge}.invoke('save')`);
   const otherContext=await b.cdp.send('Target.createBrowserContext');const other=await b.page(otherContext.browserContextId);
-  await other.send('Page.navigate',{url:'http://127.0.0.1:8770/'});
+  await other.send('Page.navigate',{url:base});
   for(let i=0;i<100;i++){await pause(100);if(await other.evaluate(`!!document.getElementById('trade-engine')?.contentWindow?.TradeBridge`))break;}
   await other.evaluate(`${bridge}.invoke('save')`);
   await other.evaluate(`document.getElementById('trade-engine').contentWindow.confirm=()=>true;${bridge}.invoke('resume',${JSON.stringify(projectCode)})`);await pause(100);

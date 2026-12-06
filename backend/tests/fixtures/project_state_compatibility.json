@@ -1,7 +1,7 @@
 {
   "fixtureVersion": 1,
-  "status": "DRAFT_NOT_CONTRACT",
-  "description": "R-C1 脱敏兼容性夹具。products/productSuppliers/productCustomers/quoteDrafts 的产品链路径来自评审草案，不代表 R-A1 已批准；所有实体均为虚构示例。",
+  "status": "FIXTURE_FOR_CONTRACT_2_3_0",
+  "description": "R-C1 脱敏兼容性夹具。产品链路径按 R-A1 契约 2.3.0（workspace.uiV2）；所有实体均为虚构示例。",
   "legacyState": {
     "version": 2,
     "profile": {
@@ -123,53 +123,53 @@
             "manualDoneReason": ""
           }
         },
-        "currentProductId": "sample-product-1"
+        "currentProductId": "sample-product-1",
+        "products": [
+          {
+            "id": "sample-product-1",
+            "name": "脱敏产品示例一",
+            "marketId": null,
+            "categoryId": null,
+            "status": "draft",
+            "source": "fixture",
+            "sample": true
+          },
+          {
+            "id": "sample-product-2",
+            "name": "脱敏产品示例二",
+            "marketId": null,
+            "categoryId": null,
+            "status": "draft",
+            "source": "fixture",
+            "sample": true
+          }
+        ],
+        "productSuppliers": [
+          {
+            "productId": "sample-product-1",
+            "supplierId": "sample-supplier-1",
+            "source": "fixture",
+            "sample": true,
+            "role": "candidate"
+          },
+          {
+            "productId": "sample-product-missing",
+            "supplierId": "sample-supplier-1",
+            "source": "fixture",
+            "sample": true,
+            "role": "candidate"
+          }
+        ],
+        "productCustomers": [
+          {
+            "productId": "sample-product-1",
+            "customerId": "sample-customer-1",
+            "source": "fixture",
+            "sample": true
+          }
+        ],
+        "productsMigrated": true
       },
-      "products": [
-        {
-          "id": "sample-product-1",
-          "name": "脱敏产品示例一",
-          "marketId": null,
-          "categoryId": null,
-          "status": "draft",
-          "source": "fixture",
-          "sample": true
-        },
-        {
-          "id": "sample-product-2",
-          "name": "脱敏产品示例二",
-          "marketId": null,
-          "categoryId": null,
-          "status": "draft",
-          "source": "fixture",
-          "sample": true
-        }
-      ],
-      "productSuppliers": [
-        {
-          "productId": "sample-product-1",
-          "supplierId": "sample-supplier-1",
-          "status": "candidate",
-          "source": "fixture",
-          "sample": true
-        },
-        {
-          "productId": "sample-product-missing",
-          "supplierId": "sample-supplier-1",
-          "status": "pending_review",
-          "source": "fixture",
-          "sample": true
-        }
-      ],
-      "productCustomers": [
-        {
-          "productId": "sample-product-1",
-          "customerId": "sample-customer-1",
-          "status": "linked",
-          "source": "fixture",
-          "sample": true
-        }
-      ],
       "suppliers": [
         {
           "id": "sample-supplier-1",

@@ -89,12 +89,37 @@ try {
     'customer workspace opens with the acquisition tab',
   );
 
-  await clickButton('客户');
-  await waitFor('document.body.textContent.includes("只读示例")');
+  await clickButton('客户管理');
+  check(
+    await waitFor('document.body.textContent.includes("只读示例")'),
+    'customer workspace exposes the read-only sample toggle',
+  );
   await clickButton('只读示例');
+  check(
+    await waitFor('document.body.textContent.includes("只读示例预览")'),
+    'read-only sample customers open without writing',
+  );
   check(
     await waitFor('document.querySelectorAll(".business-table tbody tr").length > 0'),
     'read-only sample customers render',
+  );
+  check(
+    await waitFor(
+      '["运营教获客","客户管理","询盘"].every((label) => document.body.textContent.includes(label))',
+    ),
+    'customer workspace keeps exactly three tabs',
+  );
+
+  await clickNav('市场与选品');
+  check(
+    await waitFor('document.body.textContent.includes("PRODUCT WORKSPACE")'),
+    'product workspace renders',
+  );
+  check(
+    await waitFor(
+      'document.body.textContent.includes("待确认市场与品类后自动生成产品")',
+    ),
+    'product workspace shows the empty state before confirmation',
   );
 
   await clickNav('订单追踪');

@@ -13,9 +13,6 @@ FIXTURES = json.loads(
     )
 )
 NEW_FIELDS = (
-    "products",
-    "productSuppliers",
-    "productCustomers",
     "quoteDrafts",
     "orders",
     "rooms",
@@ -74,13 +71,13 @@ def test_draft_product_chain_survives_repeat_cross_browser_resume():
     assert second["state"] == original
 
     workspace = second["state"]["workspace"]
-    assert [item["id"] for item in workspace["products"]] == [
+    assert [item["id"] for item in workspace["uiV2"]["products"]] == [
         "sample-product-1",
         "sample-product-2",
     ]
     assert workspace["orders"][0]["productId"] == "sample-product-1"
     assert workspace["orders"][1]["productId"] is None
-    assert workspace["productSuppliers"][1]["productId"] == "sample-product-missing"
+    assert workspace["uiV2"]["productSuppliers"][1]["productId"] == "sample-product-missing"
     message = workspace["rooms"][0]["messages"][0]
     assert message["mode"] == "offline"
     assert message["generatedAt"] == "2026-01-01T00:00:00Z"

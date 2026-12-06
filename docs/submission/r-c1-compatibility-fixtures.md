@@ -13,7 +13,7 @@
 - PR #6 尚未集成到 `develop`，本轮没有复制其 OAuth 绑定／取消／载入测试。
 - 不改契约、Agent、前端和项目保存实现，不部署、不合并。
 
-夹具里的 `products`、`productSuppliers`、`productCustomers`、`quoteDrafts` 产品链路径来自评审草案，文件顶层以 `DRAFT_NOT_CONTRACT` 明确标识，不能当成新契约。所有 ID、名称和消息均为虚构脱敏示例，不含真实客户、供应商或业务数值。
+夹具里的 `uiV2.products`、`uiV2.productSuppliers`、`uiV2.productCustomers` 与 `quoteDrafts`、`orders` 路径已按 R-A1 契约 2.3.0 对齐（2026-12-06 A 冻结）；文件顶层标记为 `FIXTURE_FOR_CONTRACT_2_3_0`。所有 ID、名称和消息均为虚构脱敏示例，不含真实客户、供应商或业务数值。
 
 ## 文件
 
@@ -26,7 +26,7 @@
 | 场景 | 当前验证 |
 | --- | --- |
 | 旧档缺少 `workspace` | 创建和跨浏览器恢复后保持原样；不补 `workspace`、预算、市场或确认事实 |
-| 新旧混合档 | 现有 `uiV2`、草案产品、未关联订单及无 `mode` 的旧消息原样恢复 |
+| 新旧混合档 | 现有 `uiV2` 产品链、未关联订单及无 `mode` 的旧消息原样恢复 |
 | 产品链草案 | 两个产品不串 ID；供应关系、客户关系、报价草稿、订单、对象线程和离线模式元数据跨两次浏览器恢复保持一致 |
 | 未关联与孤立数据 | 未关联订单的 `productId=null`、孤立供应关系原样保留；仅证明透明持久化，不代表 UI 处理策略已完成 |
 | 旧客户端使用过期 `base_version` | 返回 409，`detail.latest` 和新浏览器恢复均保留完整新状态 |

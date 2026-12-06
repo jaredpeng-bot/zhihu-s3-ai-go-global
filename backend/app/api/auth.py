@@ -188,7 +188,7 @@ def me(request: Request):
 
 
 @router.get("/zhihu/start")
-def start(response: Response):
+def start():
     if not OAUTH_ENABLED:
         raise HTTPException(status_code=503, detail={"code": "OAUTH_DISABLED"})
     tx = secrets.token_urlsafe(24)
@@ -198,12 +198,13 @@ def start(response: Response):
             (tx, now_iso()),
         )
         conn.commit()
-    _cookie(response, OAUTH_TX_COOKIE, tx, OAUTH_TX_MAX_AGE)
     target = (
         f"{ZHIHU_AUTHORIZE_URL}?redirect_uri={quote(ZHIHU_REDIRECT_URI, safe='')}"
         f"&app_id={quote(ZHIHU_APP_ID, safe='')}&response_type=code"
     )
-    return RedirectResponse(target, status_code=302)
+    response = RedirectResponse(target, status_code=302)
+    _cookie(response, OAUTH_TX_COOKIE, tx, OAUTH_TX_MAX_AGE)
+    return response
 
 
 @router.get("/zhihu/callback")

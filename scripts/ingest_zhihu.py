@@ -135,6 +135,42 @@ def canonical_url(value: str) -> str:
     return urlunparse((parsed.scheme, parsed.netloc, parsed.path, "", urlencode(query), ""))
 
 
+def load_rejected_urls(path: Path) -> set[str]:
+    """Load all previously rejected URLs without putting them back into evidence."""
+    if not path.exists():
+        return set()
+    files = [path] if path.is_file() else sorted(path.glob("*.json"))
+    urls: set[str] = set()
+    for file_path in files:
+        try:
+            payload = json.loads(file_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise ValueError(f"invalid rejected-link file {file_path}: {exc}") from exc
+        if not isinstance(payload, list):
+            raise TypeError(f"rejected-link file must contain a list: {file_path}")
+        for row in payload:
+            if isinstance(row, dict) and row.get("url"):
+                urls.add(canonical_url(str(row["url"])))
+    return urls
+
+
+def previous_report_notes(path: Path) -> list[str]:
+    """Keep historical collection and cleanup notes when regenerating a report."""
+    if not path.exists():
+        return []
+    lines = path.read_text(encoding="utf-8").splitlines()
+    if "## 缺口与失败" not in lines:
+        return []
+    notes = []
+    for line in lines[lines.index("## 缺口与失败") + 1 :]:
+        if not line.startswith("- ") or line.startswith("- 无证据组合："):
+            continue
+        note = line[2:]
+        if note != "无 CLI 调用失败" and note not in notes:
+            notes.append(note)
+    return notes
+
+
 def host_matches(hostname: str, domain: str) -> bool:
     host = hostname.lower().split(":")[0]
     domain = domain.lower()
@@ -218,13 +254,20 @@ def normalize(item: dict[str, Any], spec: SearchSpec, fetched_at: str) -> dict[s
 
 
 class Collector:
-    def __init__(self, args: argparse.Namespace, raw_dir: Path) -> None:
+    def __init__(
+        self,
+        args: argparse.Namespace,
+        raw_dir: Path,
+        rejected_urls: set[str] | None = None,
+    ) -> None:
         self.args = args
         self.raw_dir = raw_dir
+        self.rejected_urls = rejected_urls or set()
         self.sequence = 0
         self.rows: list[dict[str, Any]] = []
         self.urls: set[str] = set()
         self.failures: list[str] = []
+        self.replay_stats: Counter[str] = Counter()
 
     def load_existing(self) -> None:
         path = self.args.output
@@ -239,11 +282,12 @@ class Collector:
 
     def next_id(self, source: str) -> str:
         prefix = "zh" if source == "zhihu" else "web"
-        used = {str(row.get("id", "")) for row in self.rows}
-        number = 1
-        while f"{prefix}-{number:04d}" in used:
-            number += 1
-        return f"{prefix}-{number:04d}"
+        numbers = [
+            int(match.group(1))
+            for row in self.rows
+            if (match := re.fullmatch(rf"{prefix}-(\d+)", str(row.get("id", ""))))
+        ]
+        return f"{prefix}-{max(numbers, default=0) + 1:04d}"
 
     def run_search(self, spec: SearchSpec) -> list[dict[str, Any]]:
         count = 10 if spec.source == "zhihu" else 20
@@ -310,28 +354,102 @@ class Collector:
         with (self.raw_dir / "manifest.jsonl").open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(record, ensure_ascii=False) + "\n")
 
-    def collect(self, spec: SearchSpec, needed: int) -> int:
-        existing_query = sum(
-            1
-            for row in self.rows
-            if row.get("query") == spec.query
-            and row.get("sourceType") == ("zhihu_search" if spec.source == "zhihu" else "global_search")
-        )
-        if existing_query >= needed:
-            return 0
-        items = self.run_search(spec)
+    def add_items(
+        self,
+        items: list[dict[str, Any]],
+        spec: SearchSpec,
+        fetched_at: str,
+        needed: int,
+        replay: bool = False,
+    ) -> int:
         accepted = 0
-        fetched_at = datetime.now(CN_TZ).isoformat(timespec="seconds")
         for item in items:
             if accepted >= needed or len(self.rows) >= self.args.limit:
                 break
+            if replay:
+                self.replay_stats["seen"] += 1
             row = normalize(item, spec, fetched_at)
-            if not row or row["url"] in self.urls:
+            if not row:
+                if replay:
+                    self.replay_stats["invalid"] += 1
+                continue
+            url = canonical_url(row["url"])
+            if url in self.rejected_urls:
+                if replay:
+                    self.replay_stats["rejected_link"] += 1
+                continue
+            if url in self.urls:
+                if replay:
+                    self.replay_stats["duplicate"] += 1
                 continue
             row["id"] = self.next_id(spec.source)
             self.rows.append(row)
-            self.urls.add(row["url"])
+            self.urls.add(url)
             accepted += 1
+        return accepted
+
+    def replay(self, replay_dir: Path, specs: list[SearchSpec]) -> int:
+        """Replay cached CLI responses; this method never invokes the CLI or network."""
+        spec_by_key = {(spec.query, spec.source, spec.host): spec for spec in specs}
+        manifest = replay_dir / "manifest.jsonl"
+        if not manifest.exists():
+            self.failures.append(f"重放失败：缺少 {manifest}")
+            return 0
+        accepted = 0
+        for line_number, line in enumerate(manifest.read_text(encoding="utf-8").splitlines(), start=1):
+            if not line.strip():
+                continue
+            self.replay_stats["manifest"] += 1
+            try:
+                record = json.loads(line)
+            except json.JSONDecodeError as exc:
+                self.replay_stats["invalid_manifest"] += 1
+                self.failures.append(f"重放跳过 manifest 第 {line_number} 行：{exc}")
+                continue
+            query = str(record.get("query") or "")
+            source = str(record.get("source") or "")
+            host = str(record.get("host") or "")
+            spec = spec_by_key.get((query, source, host))
+            if not spec:
+                self.replay_stats["unmapped"] += 1
+                self.failures.append(f"重放跳过未映射查询：{query or line_number}")
+                continue
+            filename = str(record.get("file") or "")
+            fetched_at = str(record.get("fetchedAt") or "")
+            if not filename or Path(filename).name != filename or not fetched_at:
+                self.replay_stats["invalid_manifest"] += 1
+                self.failures.append(f"重放跳过缺少文件或采集时间的查询：{query}")
+                continue
+            raw_path = replay_dir / filename
+            try:
+                payload = json.loads(raw_path.read_text(encoding="utf-8"))
+                data = payload.get("Data") or {}
+                items = data.get("Items") or []
+                if payload.get("Code") != 0 or not isinstance(items, list):
+                    raise ValueError(str(payload.get("Message") or "invalid cached response"))
+            except (OSError, json.JSONDecodeError, ValueError, AttributeError) as exc:
+                self.replay_stats["invalid_cache"] += 1
+                self.failures.append(f"重放跳过 {filename}：{exc}")
+                continue
+            self.replay_stats["files"] += 1
+            before = accepted
+            accepted += self.add_items(
+                items,
+                spec,
+                fetched_at,
+                needed=self.args.limit - len(self.rows),
+                replay=True,
+            )
+            print(f"replay | {spec.market_id}/{spec.category_id} | +{accepted - before} | {filename}")
+            if len(self.rows) >= self.args.limit:
+                self.replay_stats["limit_reached"] += 1
+                break
+        return accepted
+
+    def collect(self, spec: SearchSpec, needed: int) -> int:
+        items = self.run_search(spec)
+        fetched_at = datetime.now(CN_TZ).isoformat(timespec="seconds")
+        accepted = self.add_items(items, spec, fetched_at, needed)
         print(f"{spec.source} | {spec.market_id}/{spec.category_id} | +{accepted} | {spec.query}")
         return accepted
 
@@ -373,6 +491,30 @@ def write_report(rows: list[dict[str, Any]], failures: list[str], path: Path) ->
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
+def save_validated(
+    rows: list[dict[str, Any]],
+    output: Path,
+    report: Path,
+    failures: list[str],
+) -> list[str]:
+    """Validate the complete candidate before atomically replacing the evidence file."""
+    from check_evidence import validate_rows
+
+    errors = validate_rows(rows)
+    if errors:
+        for error in errors:
+            print(f"ERROR: {error}", file=sys.stderr)
+        print("NOT WRITTEN: evidence validation failed", file=sys.stderr)
+        return errors
+    output.parent.mkdir(parents=True, exist_ok=True)
+    report.parent.mkdir(parents=True, exist_ok=True)
+    temporary = output.with_name(output.name + ".tmp")
+    temporary.write_text(json.dumps(rows, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    temporary.replace(output)
+    write_report(rows, failures, report)
+    return []
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cli", default=os.environ.get("ZHIHU_CLI", "zhihu-cli"))
@@ -387,6 +529,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--output", type=Path, default=ROOT / "data" / "knowledge.json")
     parser.add_argument("--report", type=Path, default=ROOT / "data" / "knowledge_report.md")
     parser.add_argument("--raw-dir", type=Path, default=ROOT / "data" / "raw" / datetime.now(CN_TZ).strftime("%Y%m%d"))
+    parser.add_argument("--replay-dir", type=Path, help="Replay a cached manifest without CLI or network calls")
+    parser.add_argument("--rejected-dir", type=Path, default=ROOT / "data" / "raw" / "rejected")
     parser.add_argument("--timeout", type=int, default=45)
     parser.add_argument("--sleep", type=float, default=0.4)
     parser.add_argument("--retries", type=int, default=2)
@@ -395,6 +539,10 @@ def parse_args() -> argparse.Namespace:
         parser.error("limit must be positive and min-items non-negative")
     if args.query and (not args.market_id or not args.category_id):
         parser.error("custom --query requires --market-id and --category-id")
+    if args.query and args.replay_dir:
+        parser.error("custom --query cannot be combined with --replay-dir")
+    if args.replay_dir and not (args.replay_dir / "manifest.jsonl").is_file():
+        parser.error("--replay-dir must contain manifest.jsonl")
     return args
 
 
@@ -404,43 +552,83 @@ def main() -> int:
         specs = [SearchSpec(args.query, args.source, args.market_id, args.category_id, args.market_id, args.category_id, args.host, True)]
     else:
         specs = pair_specs() + official_specs()
-    if args.dry_run:
+    if args.dry_run and not args.replay_dir:
         print(json.dumps({"queries": len(specs), "limit": args.limit, "plan": [s.__dict__ for s in specs]}, ensure_ascii=False, indent=2))
         return 0
 
-    args.raw_dir.mkdir(parents=True, exist_ok=True)
-    collector = Collector(args, args.raw_dir)
-    collector.load_existing()
     try:
-        pairs = pair_specs() if not args.query else specs
-        for spec in pairs:
-            if len(collector.rows) >= args.limit:
-                break
-            pair_count = sum(
-                1 for row in collector.rows
-                if row.get("marketId") == spec.market_id and row.get("categoryId") == spec.category_id
-            )
-            needed = max(0, 2 - pair_count) if not args.query else args.limit - len(collector.rows)
-            if needed:
-                collector.collect(spec, needed)
-            pair_count = sum(
-                1 for row in collector.rows
-                if row.get("marketId") == spec.market_id and row.get("categoryId") == spec.category_id
-            )
-            if not args.query and pair_count < 2 and len(collector.rows) < args.limit:
-                collector.collect(fallback_spec(spec), 2 - pair_count)
-        if not args.query:
-            for spec in official_specs():
+        rejected_urls = load_rejected_urls(args.rejected_dir)
+    except (ValueError, TypeError) as exc:
+        print(f"FAILED: {exc}", file=sys.stderr)
+        return 1
+    if args.replay_dir:
+        collector = Collector(args, args.replay_dir, rejected_urls)
+    else:
+        args.raw_dir.mkdir(parents=True, exist_ok=True)
+        collector = Collector(args, args.raw_dir, rejected_urls)
+    collector.load_existing()
+    existing_count = len(collector.rows)
+
+    if args.replay_dir:
+        accepted = collector.replay(args.replay_dir, specs)
+        stat_keys = (
+            "manifest",
+            "files",
+            "seen",
+            "invalid",
+            "duplicate",
+            "rejected_link",
+            "unmapped",
+            "invalid_manifest",
+            "invalid_cache",
+        )
+        stats = {key: collector.replay_stats[key] for key in stat_keys}
+        if args.dry_run:
+            print(json.dumps({
+                "mode": "replay-audit",
+                "existing_items": existing_count,
+                "new_items": accepted,
+                "candidate_items": len(collector.rows),
+                "rejected_urls": len(rejected_urls),
+                "stats": stats,
+                "failures": collector.failures,
+            }, ensure_ascii=False, indent=2))
+            return 0
+        collector.failures = previous_report_notes(args.report) + collector.failures
+        collector.failures.append(
+            f"离线重放新增 {accepted} 条；处理统计：{json.dumps(stats, ensure_ascii=False)}"
+        )
+    else:
+        try:
+            pairs = pair_specs() if not args.query else specs
+            for spec in pairs:
                 if len(collector.rows) >= args.limit:
                     break
-                collector.collect(spec, 2)
-    except RuntimeError as exc:
-        collector.failures.append(f"采集中断：{exc}")
-        print(f"STOP: {exc}", file=sys.stderr)
+                pair_count = sum(
+                    1 for row in collector.rows
+                    if row.get("marketId") == spec.market_id and row.get("categoryId") == spec.category_id
+                )
+                needed = max(0, 2 - pair_count) if not args.query else args.limit - len(collector.rows)
+                if needed:
+                    collector.collect(spec, needed)
+                pair_count = sum(
+                    1 for row in collector.rows
+                    if row.get("marketId") == spec.market_id and row.get("categoryId") == spec.category_id
+                )
+                if not args.query and pair_count < 2 and len(collector.rows) < args.limit:
+                    collector.collect(fallback_spec(spec), 2 - pair_count)
+            if not args.query:
+                for spec in official_specs():
+                    if len(collector.rows) >= args.limit:
+                        break
+                    collector.collect(spec, 2)
+        except RuntimeError as exc:
+            collector.failures.append(f"采集中断：{exc}")
+            print(f"STOP: {exc}", file=sys.stderr)
+        collector.failures = previous_report_notes(args.report) + collector.failures
 
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(collector.rows, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    write_report(collector.rows, collector.failures, args.report)
+    if save_validated(collector.rows, args.output, args.report, collector.failures):
+        return 1
     print(f"DONE: {len(collector.rows)} items -> {args.output}")
     if len(collector.rows) < min(args.min_items, args.limit):
         print(f"FAILED: only {len(collector.rows)} items", file=sys.stderr)

@@ -2,6 +2,17 @@
 
 更新时间：2026-12-06 13:16（Asia/Hong_Kong）。本文区分已实测、未通过和待验收事项。
 
+## 2026-12-06 晚 · V3 本地基线（未部署）
+
+- 集成 SHA：`develop` = `bea02e2`（B 的 V3 工作台 + A 的 `3cbe9ec`），`test` 同步；**没有部署**，公网仍是 12-04 的旧前端。
+- 后端：**130/130** 测试通过，Ruff 通过；前端 typecheck/build 通过，构建产物零 diff；CI `ui-smoke` 6/6 通过。
+- C 本轮新增证据：
+  - `test_link_current_preserves_full_project_state`、`test_cancel_does_not_touch_project_state`（C01）：后端 confirm 只改归属，完整 `state` 与 version 不变；退出再登录 `load_existing` 仍一致。
+  - `test_v3_fields_round_trip_conflict_and_resume`（C03）：`uiV2`、`notificationMeta`、`rooms`、订单关联字段保存、409 latest、项目码恢复均完整。
+  - `docs/submission/evidence-coverage.md`：145 条覆盖、演示组合与缺口。
+- 仍未验收：真实浏览器 OAuth 内容保持回归（B 的 `adoptAuth` 已加保护，但需真跑）、V3 公网部署、真实手机 4G、90 秒新版视频。
+- 下一步：A 合并/评审；B 跑 OAuth 浏览器回归并出证据；C 在放行后部署并复测。
+
 ## C 已完成
 
 - 功能分支：`feat/sherlock-oauth-persistence`

@@ -2,6 +2,21 @@
 
 官方硬要求：**可运行 Demo + 产品说明计划书**。当前公网主链路已部署，但真实 OAuth 验收发现前端同步覆盖问题，因此本目录仍不是已放行终版。
 
+## V3 本地基线（2026-12-06 晚，未部署）
+
+- 集成 SHA：`develop` = `bea02e2`（B 的 V3 工作台 + A 的 `3cbe9ec` 契约/护栏）；`test` 同步。
+- 本地验收：后端 **130/130** 测试通过、Ruff 通过；前端 typecheck/build 通过且 `prototype/index_v5.html` 与源码零 diff；CI 的 `ui-smoke` 通过（6 项）。
+- C01 后端证据（新增测试）：
+  - `test_link_current_preserves_full_project_state`：含 2 条对话、2 条 room 消息、2 条日志、ideas、示例订单和 uiV2 字段的项目，绑定账号后 `state` 逐字段不变、version 不变；退出再登录选“载入已有项目”仍是同一份内容。
+  - `test_cancel_does_not_touch_project_state`：取消绑定不改项目。
+  - 结论边界：**后端 confirm 只改归属，不改 `state_json`**；内容丢失来自前端同步覆盖，B 的 `adoptAuth` 已加“ready 前禁确认 / 脏数据先确认 / 冲突先 hydrate”的保护，真实浏览器 OAuth 回归仍待执行。
+- C03 持久化证据（新增测试）：
+  - `test_v3_fields_round_trip_conflict_and_resume`：`uiV2.onboarding`、`notificationMeta`、`rooms`、`orders.customerId/supplierId` 保存后 409 的 `latest` 与项目码恢复都完整。
+- 证据覆盖：见 `evidence-coverage.md`（145 条；DE 99 / US 46；其余市场为 0）。
+- 尚未做：V3 版本公网部署、真实浏览器 OAuth 内容保持回归、真实手机 4G、90 秒新版视频。
+
+> 下面的“当前实测状态”是 2026-12-06 下午的公网基线，不是 V3 本地基线；两者不要混写。
+
 ## 当前实测状态
 
 | 项目 | 当前状态 | 证据 / 缺口 |

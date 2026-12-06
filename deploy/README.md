@@ -9,6 +9,33 @@
 - App Key、LLM Key、Session Secret 只放平台 Secret 或本地 `.env`，不进镜像、不进日志。
 - Compose 默认只提供本机 HTTP；公网 HTTPS 由 CloudBase 或云主机反向代理提供，不能把本机 HTTP 验收写成 HTTPS 通过。
 
+## V3 本地验收（暂不部署）
+
+当前 `develop` 是 V3 工作台（`bea02e2`，含 A 的 `3cbe9ec`）。先只在本机跑：
+
+```bash
+cd frontend
+npm ci
+npm run typecheck
+npm run build
+cd ..
+git diff --exit-code -- prototype/index_v5.html
+
+cd backend
+python -m pytest -q
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+另开一个终端：
+
+```bash
+TEST_BASE_URL=http://127.0.0.1:8000/ node scripts/smoke_ui.mjs
+```
+
+- 构建产物必须和源码同一次提交；不要手改 `prototype/index_v5.html`。
+- 本地预览不等于公网验收；**V3 尚未部署**，公网仍是 12-04 的旧前端。
+- 部署前先跑完上面的命令，把 SHA、真实结果和截图写进 `docs/submission/integration-handoff.md`。
+
 ## 本地 Docker
 
 在仓库根目录准备 `.env`（参考根目录 `.env.example`），至少设置随机 `SESSION_SECRET`。Compose 会拒绝使用旧的 `change-me` 默认值。

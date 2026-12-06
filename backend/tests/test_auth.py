@@ -212,3 +212,109 @@ def test_oauth_callback_requires_code_and_transaction(monkeypatch):
         )
         assert missing_transaction.status_code == 400
         assert missing_transaction.json()["detail"]["code"] == "OAUTH_CALLBACK_INVALID"
+
+
+# =====================================================================
+# C01 · 绑定/载入前后，完整项目内容必须保持
+# =====================================================================
+
+
+RICH_STATE = {
+    "version": 2,
+    "profile": {"budget": 50000, "time": "part", "risk": "low"},
+    "memory": {
+        "dialogue_history": [
+            {"actor": "user", "text": "预算 5 万，兼职"},
+            {"actor": "planner", "text": "记下了，还缺市场。"},
+        ],
+        "known": ["budget", "time"],
+    },
+    "rooms": [
+        {
+            "id": "planner",
+            "messages": [
+                {"actor": "user", "text": "先看看德国"},
+                {"actor": "planner", "text": "德国可以，但要先核验认证。"},
+            ],
+        }
+    ],
+    "logs": [
+        {"date": "2026-12-06", "actor": "你", "action": "确认个人约束"},
+        {"date": "2026-12-06", "actor": "规划师", "action": "生成初稿"},
+    ],
+    "ideas": {"raw": "做过宠物用品", "tags": ["宠物"]},
+    "orders": [
+        {
+            "id": "ORD-TEST-01",
+            "buyer": "示例客户",
+            "quote": {"price": 4.65, "qty": 500, "fx": 7.2},
+            "sample": True,
+        }
+    ],
+    "uiV2": {
+        "onboarding": {
+            "entryAnswered": True,
+            "experience": "new",
+            "status": "in_progress",
+            "completedAt": None,
+        },
+        "notificationMeta": {
+            "profile-missing:c1": {
+                "readAt": "2026-12-06T18:00:00+08:00",
+                "manualDoneAt": None,
+                "manualDoneReason": "",
+            }
+        },
+    },
+}
+
+
+def test_link_current_preserves_full_project_state(monkeypatch):
+    _enable_oauth(monkeypatch)
+    _mock_provider(monkeypatch)
+    with TestClient(app) as client:
+        created = client.post("/api/projects", json={"state": RICH_STATE})
+        assert created.status_code == 200
+        project = created.json()
+        original_version = project["version"]
+
+        _start(client)
+        assert _callback(client).status_code == 302
+        confirmed = client.post("/api/auth/zhihu/confirm", json={"action": "link_current"})
+        assert confirmed.status_code == 200
+        assert confirmed.json()["project"]["id"] == project["id"]
+        assert confirmed.json()["project"]["ownerType"] == "user"
+
+        current = client.get("/api/projects/current")
+        assert current.status_code == 200
+        assert current.json()["state"] == RICH_STATE
+        assert current.json()["version"] == original_version
+        assert current.json()["updatedAt"] >= project["updatedAt"]
+
+        # 退出后重新登录，选择载入已有项目，内容仍然一致。
+        assert client.post("/api/auth/logout").status_code == 200
+        _start(client)
+        assert _callback(client).status_code == 302
+        restored = client.post(
+            "/api/auth/zhihu/confirm", json={"action": "load_existing"}
+        )
+        assert restored.status_code == 200
+        assert restored.json()["project"]["id"] == project["id"]
+        assert client.get("/api/projects/current").json()["state"] == RICH_STATE
+
+
+def test_cancel_does_not_touch_project_state(monkeypatch):
+    _enable_oauth(monkeypatch)
+    _mock_provider(monkeypatch)
+    with TestClient(app) as client:
+        project = client.post(
+            "/api/projects", json={"state": {"step": 2, "uiV2": {"demo": True}}}
+        ).json()
+        _start(client)
+        assert _callback(client).status_code == 302
+        cancelled = client.post("/api/auth/zhihu/confirm", json={"action": "cancel"})
+        assert cancelled.status_code == 200
+        current = client.get("/api/projects/current")
+        assert current.status_code == 200
+        assert current.json()["state"] == {"step": 2, "uiV2": {"demo": True}}
+        assert current.json()["id"] == project["id"]

@@ -96,3 +96,76 @@ def test_concurrent_save_same_base_version_has_exactly_one_winner(monkeypatch):
         ).fetchone()
         assert row["version"] == 2
         assert f'"step": {winner_step}' in row["state_json"]
+
+
+# =====================================================================
+# C03 · V3 新字段的保存、恢复与 409 latest
+# =====================================================================
+
+
+V3_STATE = {
+    "version": 2,
+    "uiV2": {
+        "onboarding": {
+            "entryAnswered": True,
+            "experience": "new",
+            "status": "in_progress",
+            "completedAt": None,
+        },
+        "notificationMeta": {
+            "quote-missing:c1": {
+                "readAt": "2026-12-06T18:00:00+08:00",
+                "manualDoneAt": None,
+                "manualDoneReason": "",
+            }
+        },
+    },
+    "rooms": [
+        {
+            "id": "sales-c1",
+            "messages": [{"actor": "user", "text": "这个客户怎么报价？"}],
+        }
+    ],
+    "orders": [{"id": "ORD-1", "customerId": "c1", "supplierId": "s1"}],
+}
+
+
+def test_v3_fields_round_trip_conflict_and_resume():
+    with TestClient(app) as client:
+        project = client.post("/api/projects", json={"state": V3_STATE}).json()
+
+        completed = {
+            **V3_STATE,
+            "uiV2": {
+                **V3_STATE["uiV2"],
+                "onboarding": {
+                    **V3_STATE["uiV2"]["onboarding"],
+                    "status": "completed",
+                    "completedAt": "2026-12-06T19:00:00+08:00",
+                },
+            },
+        }
+        saved = client.put(
+            f"/api/projects/{project['id']}",
+            json={"state": completed, "base_version": project["version"]},
+        )
+        assert saved.status_code == 200
+        assert saved.json()["version"] == project["version"] + 1
+
+        conflict = client.put(
+            f"/api/projects/{project['id']}",
+            json={"state": V3_STATE, "base_version": project["version"]},
+        )
+        assert conflict.status_code == 409
+        latest = conflict.json()["detail"]["latest"]
+        assert latest["state"]["uiV2"]["onboarding"]["status"] == "completed"
+        assert latest["state"]["rooms"][0]["messages"][0]["text"] == "这个客户怎么报价？"
+        assert latest["state"]["orders"][0]["customerId"] == "c1"
+
+    with TestClient(app) as other:
+        resumed = other.post("/api/projects/resume", json={"code": project["code"]})
+        assert resumed.status_code == 200
+        state = resumed.json()["state"]
+        assert state["uiV2"]["onboarding"]["status"] == "completed"
+        assert state["uiV2"]["notificationMeta"]["quote-missing:c1"]["readAt"]
+        assert state["rooms"][0]["messages"][0]["text"] == "这个客户怎么报价？"

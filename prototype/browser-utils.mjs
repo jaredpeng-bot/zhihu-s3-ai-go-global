@@ -1,6 +1,6 @@
 // Browser verification uses installed Chrome and Node 22, without npm dependencies.
 import {spawn} from 'node:child_process';
-import {mkdtemp, readFile} from 'node:fs/promises';
+import {mkdtemp, readFile, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 
@@ -42,7 +42,7 @@ export async function browser(){
     }
     return {send,evaluate,open,session,target:target.targetId};
   }
-  return {cdp,page,async close(){try{await cdp.send('Browser.close');}catch(_){} cdp.close();process.kill();}};
+  return {cdp,page,async close(){try{await cdp.send('Browser.close');}catch(_){} cdp.close();process.kill();await pause(300);await rm(profile,{recursive:true,force:true,maxRetries:5,retryDelay:200}).catch(()=>{});}};
 }
 
 async function connect(url){

@@ -1,17 +1,16 @@
 # 跨成员交接与当前集成状态
 
-更新时间：2026-12-06 13:16（Asia/Hong_Kong）。本文区分已实测、未通过和待验收事项。
+更新至 2026-12-06 晚（Asia/Hong_Kong）。本文区分已实测、模拟身份测试、未通过和待验收事项。
 
-## 2026-12-06 晚 · V3 本地基线（未部署）
+## 2026-12-06 晚 · V3 C 端本地验收（未部署）
 
-- 集成 SHA：`develop` = `bea02e2`（B 的 V3 工作台 + A 的 `3cbe9ec`），`test` 同步；**没有部署**，公网仍是 12-04 的旧前端。
-- 后端：**130/130** 测试通过，Ruff 通过；前端 typecheck/build 通过，构建产物零 diff；CI `ui-smoke` 6/6 通过。
-- C 本轮新增证据：
-  - `test_link_current_preserves_full_project_state`、`test_cancel_does_not_touch_project_state`（C01）：后端 confirm 只改归属，完整 `state` 与 version 不变；退出再登录 `load_existing` 仍一致。
-  - `test_v3_fields_round_trip_conflict_and_resume`（C03）：`uiV2`、`notificationMeta`、`rooms`、订单关联字段保存、409 latest、项目码恢复均完整。
-  - `docs/submission/evidence-coverage.md`：145 条覆盖、演示组合与缺口。
-- 仍未验收：真实浏览器 OAuth 内容保持回归（B 的 `adoptAuth` 已加保护，但需真跑）、V3 公网部署、真实手机 4G、90 秒新版视频。
-- 下一步：A 合并/评审；B 跑 OAuth 浏览器回归并出证据；C 在放行后部署并复测。
+- 基线：`origin/develop` = `9470ce1`；C 使用独立分支 `feat/c-v3-persistence`，没有部署，也没有合并 `develop/main/test`。
+- C01 `efe40ec`：后端测试增加绑定前、绑定后、退出再恢复的数据库 `state_json` 原文相等断言，使用 6 条对话、6 条日志、4 条想法和 1 个订单的完整夹具。本地浏览器韧性测试 **22/22** 通过，覆盖延迟 hydrate、OAuth pending 禁止自动写、干净绑定 0 次 PUT、完整状态不变、脏数据确认、取消与 `load_existing`。**该浏览器测试使用模拟身份响应，真实知乎回归仍未执行。**
+- C03 `901d46f`：补充对象线程、`entityType/entityId`、`facts.context` 和 `costSource` 等 V3 字段；保存、409 `latest`、新会话项目码恢复均与 `completed` 完整相等。
+- C02 `e58e0c2`：145 条结构校验通过；DE × pet-leash 的 9 条本轮均 HTTP 403 受限、0 个确定坏链，不等于全文已核验；组合检索返回 3 条，VN 空组合实测 `items=[]`。逐条边界见 `evidence-coverage.md`。
+- C04 `1fc6e2f`：本地备份／回滚步骤见 `deploy/README.md`；隔离数据库备份与恢复实测通过，未动真实用户数据。
+- 回归结果：后端 **130/130**、脚本 **25/25**、离线 **21/21**，相关 Ruff 通过；前端 typecheck/build 通过且产物零 diff；本地页面冒烟 **7/7**。完整结果见 [V3 C 端工作记录](v3-c-worklog.md)。
+- 下一步：A 评审新功能分支并统一合并；B 配合真实知乎 OAuth 回归并提供浏览器证据；C 获放行后才部署 V3 并复测。完整 21 条真实在线评测与真实手机 4G 仍未执行。
 
 ## C 已完成
 

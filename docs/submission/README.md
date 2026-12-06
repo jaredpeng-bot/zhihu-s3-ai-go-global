@@ -1,21 +1,16 @@
 # 提交材料与当前状态（C 统稿）
 
-官方硬要求：**可运行 Demo + 产品说明计划书**。当前公网主链路已部署，但真实 OAuth 验收发现前端同步覆盖问题，因此本目录仍不是已放行终版。
+官方硬要求：**可运行 Demo + 产品说明计划书**。下午的公网 V2 已完成真实 OAuth 验收，但发现前端同步覆盖项目内容；晚间的 V3 仅在本地补强保护与测试，真实知乎授权回归和 V3 部署均未执行，因此本目录仍不是已放行终版。
 
-## V3 本地基线（2026-12-06 晚，未部署）
+## V3 本地验收（2026-12-06 晚，未部署）
 
-- 集成 SHA：`develop` = `bea02e2`（B 的 V3 工作台 + A 的 `3cbe9ec` 契约/护栏）；`test` 同步。
-- 本地验收：后端 **130/130** 测试通过、Ruff 通过；前端 typecheck/build 通过且 `prototype/index_v5.html` 与源码零 diff；CI 的 `ui-smoke` 通过（6 项）。
-- C01 后端证据（新增测试）：
-  - `test_link_current_preserves_full_project_state`：含 2 条对话、2 条 room 消息、2 条日志、ideas、示例订单和 uiV2 字段的项目，绑定账号后 `state` 逐字段不变、version 不变；退出再登录选“载入已有项目”仍是同一份内容。
-  - `test_cancel_does_not_touch_project_state`：取消绑定不改项目。
-  - 结论边界：**后端 confirm 只改归属，不改 `state_json`**；内容丢失来自前端同步覆盖，B 的 `adoptAuth` 已加“ready 前禁确认 / 脏数据先确认 / 冲突先 hydrate”的保护，真实浏览器 OAuth 回归仍待执行。
-- C03 持久化证据（新增测试）：
-  - `test_v3_fields_round_trip_conflict_and_resume`：`uiV2.onboarding`、`notificationMeta`、`rooms`、`orders.customerId/supplierId` 保存后 409 的 `latest` 与项目码恢复都完整。
-- 证据覆盖：见 `evidence-coverage.md`（145 条；DE 99 / US 46；其余市场为 0）。
-- 尚未做：V3 版本公网部署、真实浏览器 OAuth 内容保持回归、真实手机 4G、90 秒新版视频。
-
-> 下面的“当前实测状态”是 2026-12-06 下午的公网基线，不是 V3 本地基线；两者不要混写。
+- 基线：`origin/develop` = `9470ce1`，包含既有 C 持久化测试 `0d61894`；C 的独立分支为 `feat/c-v3-persistence`，没有合并 `develop/main/test`。
+- C01（`efe40ec`）：绑定前、`link_current` 后、退出再 `load_existing` 后均直接比较数据库 `state_json` 原文；夹具包含 6 条对话、6 条日志、4 条想法和 1 个订单。本地浏览器韧性测试 **22/22** 通过，覆盖延迟 hydrate、OAuth pending 禁止自动写、干净绑定 0 次 PUT、完整状态不变、脏数据确认、取消与 `load_existing` 等路径；身份响应为模拟值，**不等于真实知乎授权通过**。
+- C03（`901d46f`）：`uiV2.onboarding/notificationMeta/costSource`、对象线程 `v3` 标识、`entityType/entityId`、`facts.context`、客户／供应商／订单关联字段在保存、409 `latest` 和新会话项目码恢复后均与 `completed` 完整相等。
+- C02（`e58e0c2`）：145 条结构校验通过；DE × pet-leash 的 9 条均有 URL／日期／C 级／待核验标签，本轮 9 条均 HTTP 403 受限，0 个确定坏链，**不声称全文已核验**。组合检索实测返回 3 条；VN × pet-leash 返回 HTTP 200、`items=[]`。详见 `evidence-coverage.md`。
+- C04（`1fc6e2f`）：`deploy/README.md` 已补本地备份、代码回滚和数据恢复步骤；隔离数据库上的 SQLite 在线备份、`integrity_check`、知识文件 SHA-256 与停止应用后的恢复验证通过。未执行真实用户数据恢复或公网部署。
+- 本轮回归：后端 **130/130**、脚本 **25/25**、离线评测 **21/21**，相关 Ruff 通过；前端 typecheck/build 通过且生成页面零 diff；本地页面冒烟 **7/7**。
+- 逐项记录见 [V3 C 端工作记录](v3-c-worklog.md)。V3 公网部署、真实知乎授权回归、完整 21 条真实在线评测、真实手机 4G 和 90 秒新版视频均未完成。
 
 ## 当前实测状态
 

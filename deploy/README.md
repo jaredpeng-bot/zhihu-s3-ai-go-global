@@ -63,6 +63,73 @@ python scripts/smoke_demo.py \
 
 若明确配置了在线模型，去掉 `--expect-offline`。脚本检查首页、健康接口、规划师对话和知识检索，不调用评测集，不代替人工浏览器验收。
 
+## 本地备份、恢复与代码回滚
+
+以下命令都从仓库根目录执行。备份目录放在仓库外，避免数据库、Cookie、项目码或 `.env` 密钥进入 Git。SQLite 在线备份使用 Python `sqlite3` 的备份 API，并对结果执行完整性检查；不能在应用写入时直接用普通文件复制冒充一致性备份。
+
+### 1. 备份当前本地状态
+
+```bash
+BACKUP_DIR="../zhihai-backups/$(date +%Y%m%d-%H%M%S)"
+mkdir -p "$BACKUP_DIR"
+BACKUP_DIR="$BACKUP_DIR" python - <<'PY'
+import os
+import sqlite3
+from pathlib import Path
+
+backup = Path(os.environ["BACKUP_DIR"])
+source = sqlite3.connect("data/app.db")
+target = sqlite3.connect(backup / "app.db")
+try:
+    source.backup(target)
+    result = target.execute("PRAGMA integrity_check").fetchone()[0]
+    assert result == "ok", result
+finally:
+    target.close()
+    source.close()
+print("BACKUP_DB_OK")
+PY
+cp data/knowledge.json "$BACKUP_DIR/knowledge.json"
+if [ -f .env ]; then
+  cp .env "$BACKUP_DIR/env.private"
+  chmod 600 "$BACKUP_DIR/env.private"
+fi
+```
+
+保留本次代码 SHA、备份目录和验收结果。`env.private` 含密钥，只用于人工核对，不能打印、提交或放进提交包。
+
+### 2. 代码回滚（默认不恢复数据库）
+
+先确认工作区没有未提交修改，再切到已验收 SHA。不要使用 `git reset --hard`，不要直接改 `main/test`。
+
+```bash
+git status --short
+git switch --detach <已知良好SHA>
+docker compose --env-file .env -f deploy/docker-compose.yml up --build -d
+docker compose --env-file .env -f deploy/docker-compose.yml ps
+curl -fsS http://127.0.0.1:8080/api/health
+```
+
+回滚后的容器由当前检出的旧代码构建。验证期间不要在这个 detached HEAD 上继续开发；后续修复仍回到对应功能分支提交。
+
+### 3. 仅在数据损坏时恢复备份
+
+**恢复会覆盖当前数据库和证据文件。** 先停止 uvicorn 或容器，并先按上一节再备份当前状态。代码问题不要通过恢复数据库解决。
+
+```bash
+docker compose --env-file .env -f deploy/docker-compose.yml stop app
+BACKUP_DIR="<已确认的备份目录>"
+test -f "$BACKUP_DIR/app.db"
+test -f "$BACKUP_DIR/knowledge.json"
+cp "$BACKUP_DIR/app.db" data/app.db
+cp "$BACKUP_DIR/knowledge.json" data/knowledge.json
+rm -f data/app.db-wal data/app.db-shm
+docker compose --env-file .env -f deploy/docker-compose.yml up -d
+curl -fsS http://127.0.0.1:8080/api/health
+```
+
+随后用脱敏测试项目核对保存、项目码恢复和版本号。真实用户数据只能由明确授权的操作人恢复；验收完成后删除临时 Cookie、项目码和测试项目。本轮 C04 只验证本地步骤，不执行公网部署或真实用户数据恢复。
+
 ## 重启与持久化验证
 
 ```bash

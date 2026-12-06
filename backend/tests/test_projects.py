@@ -110,6 +110,8 @@ V3_STATE = {
             "entryAnswered": True,
             "experience": "new",
             "status": "in_progress",
+            "marketConfirmed": True,
+            "categoryConfirmed": True,
             "completedAt": None,
         },
         "notificationMeta": {
@@ -119,13 +121,30 @@ V3_STATE = {
                 "manualDoneReason": "",
             }
         },
+        "costSource": "脱敏测试输入，不代表真实报价",
+    },
+    "facts": {
+        "context": {
+            "entityType": "order",
+            "entityId": "ORD-1",
+            "summary": "脱敏示例订单 · 待报价",
+            "provenance": "示例",
+            "relatedIds": ["c1", "s1"],
+        }
     },
     "rooms": [
         {
-            "id": "sales-c1",
+            "id": 'v3:["customer","c1","sales"]',
+            "name": "sales",
+            "members": ["sales"],
             "messages": [{"actor": "user", "text": "这个客户怎么报价？"}],
+            "decisions": [],
+            "entityType": "customer",
+            "entityId": "c1",
         }
     ],
+    "customers": [{"id": "c1", "name": "脱敏客户", "sample": True}],
+    "suppliers": [{"id": "s1", "name": "脱敏供应商", "sample": True}],
     "orders": [{"id": "ORD-1", "customerId": "c1", "supplierId": "s1"}],
 }
 
@@ -158,14 +177,20 @@ def test_v3_fields_round_trip_conflict_and_resume():
         )
         assert conflict.status_code == 409
         latest = conflict.json()["detail"]["latest"]
+        assert latest["state"] == completed
         assert latest["state"]["uiV2"]["onboarding"]["status"] == "completed"
-        assert latest["state"]["rooms"][0]["messages"][0]["text"] == "这个客户怎么报价？"
+        assert latest["state"]["rooms"][0]["entityType"] == "customer"
+        assert latest["state"]["rooms"][0]["entityId"] == "c1"
+        assert latest["state"]["facts"]["context"]["relatedIds"] == ["c1", "s1"]
         assert latest["state"]["orders"][0]["customerId"] == "c1"
 
     with TestClient(app) as other:
         resumed = other.post("/api/projects/resume", json={"code": project["code"]})
         assert resumed.status_code == 200
         state = resumed.json()["state"]
-        assert state["uiV2"]["onboarding"]["status"] == "completed"
+        assert state == completed
         assert state["uiV2"]["notificationMeta"]["quote-missing:c1"]["readAt"]
+        assert state["rooms"][0]["id"] == 'v3:["customer","c1","sales"]'
         assert state["rooms"][0]["messages"][0]["text"] == "这个客户怎么报价？"
+        assert state["facts"]["context"]["provenance"] == "示例"
+        assert state["orders"][0]["supplierId"] == "s1"

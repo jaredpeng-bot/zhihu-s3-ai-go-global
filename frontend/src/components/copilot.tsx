@@ -16,6 +16,9 @@ const allRoles: [string, string][] = [
   ["ops", "运营"],
   ["sales", "业务员"],
   ["boss", "总管"],
+  ["legal", "法务"],
+  ["finance", "财务"],
+  ["support", "客服"],
 ];
 
 // 新手起步进行中只开放规划师；完成后（或老项目、跳过起步）开放全部角色。
@@ -62,7 +65,9 @@ export function Copilot({
   const [pinnedRole, setPinnedRole] = useState<string | null>(null),
     [drafts, setDrafts] = useState<Record<string, string>>({}),
     [busy, setBusy] = useState<Record<string, boolean>>({}),
-    [newReply, setNewReply] = useState(false);
+    [newReply, setNewReply] = useState(false),
+    [confirmAction, setConfirmAction] = useState<any | null>(null),
+    [actionBusy, setActionBusy] = useState(false);
   const roleList = availableRoles(view);
   const recommendedRole = (context ? "sales" : defaults[page]) || "boss";
   const role =
@@ -385,7 +390,11 @@ export function Copilot({
                       <Button
                         key={idx}
                         size="sm"
-                        onClick={() => {
+                        onClick={async () => {
+                          if (act.requiresConfirm) {
+                            setConfirmAction(act);
+                            return;
+                          }
                           if (
                             act.type === "openEntity" &&
                             act.entityType &&
@@ -404,6 +413,18 @@ export function Copilot({
                             actions?.go(act.page);
                           } else if (act.type === "focusRole" && act.role) {
                             setPinnedRole(act.role);
+                          } else if (act.type === "addChecklistItem") {
+                            try {
+                              engine?.invoke("applyAction", act);
+                              notify("已加入获客清单");
+                            } catch (error) {
+                              notify((error as Error).message);
+                            }
+                          } else if (act.type === "copyDraft") {
+                            navigator.clipboard
+                              .writeText(String(act.payload?.text || ""))
+                              .then(() => notify("草稿已复制"))
+                              .catch(() => notify("请手动复制草稿"));
                           }
                         }}
                       >
@@ -482,6 +503,48 @@ export function Copilot({
         >
           有新回复 · 查看
         </button>
+      )}
+      {confirmAction && (
+        <div className="action-confirm-card" role="dialog" aria-label="确认动作">
+          <div className="action-confirm-head">
+            <b>{confirmAction.label}</b>
+            <button
+              className="icon-button"
+              aria-label="取消动作"
+              onClick={() => setConfirmAction(null)}
+            >
+              ×
+            </button>
+          </div>
+          <p>{confirmAction.label}：确认后只会写入当前项目，可在详情页继续修改。</p>
+          {confirmAction.payload && (
+            <pre>{JSON.stringify(confirmAction.payload, null, 2)}</pre>
+          )}
+          <div className="inline-actions">
+            <Button size="sm" onClick={() => setConfirmAction(null)}>
+              取消
+            </Button>
+            <Button
+              size="sm"
+              variant="default"
+              disabled={actionBusy}
+              onClick={async () => {
+                setActionBusy(true);
+                try {
+                  engine?.invoke("applyAction", confirmAction);
+                  notify("已写入当前项目");
+                  setConfirmAction(null);
+                } catch (error) {
+                  notify((error as Error).message);
+                } finally {
+                  setActionBusy(false);
+                }
+              }}
+            >
+              {actionBusy ? "写入中…" : "确认写入"}
+            </Button>
+          </div>
+        </div>
       )}
       <div className="copilot-compose">
         <div className="compose-box">

@@ -117,7 +117,7 @@ PROFILE_ENUMS: dict[str, set[str]] = {
 PROFILE_BOOL_FIELDS = {"travel"}
 
 # 数字字段单独一组：要做范围检查，不能只查类型。
-PROFILE_NUMBER_FIELDS = {"budget"}
+PROFILE_NUMBER_FIELDS = {"budget", "monthlyBudget", "cashReserve"}
 
 # 预算上限：不是业务规则，是防呆。模型把“5 万”听成“5 亿”时能拦住。
 BUDGET_MAX = 10_000_000
@@ -239,13 +239,13 @@ def update_profile(
     for key,value in args.items():
         if key in PROFILE_NUMBER_FIELDS:
              if isinstance(value, bool) or not isinstance(value, (int, float)):
-                 errors.append("budget 必须是数字")
+                 errors.append(f"{key} 必须是数字")
              elif value <= 0:
-                 errors.append("budget 必须大于 0")
+                 errors.append(f"{key} 必须大于 0")
              elif value > BUDGET_MAX:
-                 errors.append("budget 超出合理范围（≤ 1000 万）")
+                 errors.append(f"{key} 超出合理范围（≤ 1000 万）")
              else:
-                 patch["budget"] = int(value) if float(value).is_integer() else float(value)
+                 patch[key] = int(value) if float(value).is_integer() else float(value)
         elif key in PROFILE_BOOL_FIELDS:
              if not isinstance(value, bool):
                  errors.append(f"{key} 必须是 true 或 false")
@@ -290,6 +290,14 @@ UPDATE_PROFILE_SCHEMA: dict[str, Any] = {
                 "budget": {
                     "type": "number",
                     "description": "启动资金（人民币元），必须大于 0",
+                },
+                "monthlyBudget": {
+                    "type": "number",
+                    "description": "后续每月可投入（人民币元），必须大于 0；没说过不要填",
+                },
+                "cashReserve": {
+                    "type": "number",
+                    "description": "可动用的流动资金/储备（人民币元），必须大于 0；没说过不要填",
                 },
                 "time": {
                     "type": "string",

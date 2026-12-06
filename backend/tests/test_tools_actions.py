@@ -101,3 +101,54 @@ def test_entity_id_charset_is_enforced():
     )
     assert not result.ok
     assert "entityId" in result.error
+
+
+def test_create_customer_requires_name():
+    result = propose_action({"type": "createCustomer", "payload": {"country": "DE"}})
+    assert not result.ok
+    assert "name" in result.error
+
+
+def test_update_customer_requires_id():
+    result = propose_action(
+        {"type": "updateCustomer", "payload": {"note": "已回信"}}
+    )
+    assert not result.ok
+    assert "customerId" in result.error
+
+
+def test_update_customer_accepts_stage_patch():
+    result = propose_action(
+        {
+            "type": "updateCustomer",
+            "payload": {"customerId": "c-1", "stage": "contacted", "note": "已回信"},
+        }
+    )
+    assert result.ok
+    assert result.actions[0]["payload"]["stage"] == "contacted"
+    assert result.actions[0]["requiresConfirm"] is True
+
+
+def test_add_checklist_item_requires_title():
+    result = propose_action(
+        {"type": "addChecklistItem", "payload": {"productId": "p-1"}}
+    )
+    assert not result.ok
+    assert "title" in result.error
+
+
+def test_copy_draft_caps_text():
+    result = propose_action({"type": "copyDraft", "payload": {"text": "hello"}})
+    assert result.ok
+    assert result.actions[0]["payload"]["text"] == "hello"
+
+
+def test_update_order_draft_rejects_relative_date():
+    result = propose_action(
+        {
+            "type": "updateOrderDraft",
+            "payload": {"orderId": "d-1", "deliveryDate": "12月20日"},
+        }
+    )
+    assert not result.ok
+    assert "YYYY-MM-DD" in result.error

@@ -198,6 +198,7 @@ Object.assign(methods, {
       categoryId: input.categoryId || null,
       status: "active",
       source: String(input.source || "用户新建"),
+      selection: input.selection || null,
       createdAt: now,
       updatedAt: now,
     };
@@ -623,6 +624,146 @@ Object.assign(methods, {
     record('你（拍板）','更新客户：'+c.name,'客户');
     rerender();
   },
+  applyAction(action) {
+    if (!objectB(action)) throw Error("动作格式无效");
+    const type = String(action.type || "");
+    const payload = objectB(action.payload) ? action.payload : {};
+    const actionId = String(action.id || "");
+    const applied = Array.isArray(state.uiV2.appliedActions)
+      ? state.uiV2.appliedActions
+      : [];
+    if (actionId && applied.includes(actionId)) return { ok: true, duplicate: true };
+    switch (type) {
+      case "previewPatch":
+        if (!applyAgentPatchB(payload, "", null))
+          throw Error("没有可应用的变更");
+        break;
+      case "createCustomer": {
+        if (!String(payload.name || "").trim()) throw Error("客户名称不能为空");
+        methods.addCustomer({
+          id: "c-" + crypto.randomUUID().slice(0, 8),
+          name: payload.name,
+          contact: payload.contact || "待补充",
+          email: payload.email || "",
+          country: payload.country || "待核验",
+          category: payload.category || "",
+          stage: payload.stage || "new",
+          note: payload.note || "",
+          followUpDate: payload.followUpDate || "",
+          sample: false,
+        });
+        break;
+      }
+      case "updateCustomer":
+        if (!payload.customerId) throw Error("缺少客户 ID");
+        methods.updateCustomer(payload.customerId, payload);
+        break;
+      case "createSupplier":
+        methods.addSupplier({
+          name: payload.name,
+          belt: payload.belt,
+          source: payload.source,
+          cert: payload.cert,
+          price: payload.price,
+          moq: payload.moq,
+        });
+        break;
+      case "updateSupplier": {
+        if (!payload.supplierId) throw Error("缺少供应商 ID");
+        const supplier = state.suppliers.find(
+          (item) => item.id === payload.supplierId,
+        );
+        if (!supplier) throw Error("供应商不存在");
+        if (supplier.sample) throw Error("示例只读");
+        for (const key of ["name", "belt", "source", "cert", "note"]) {
+          if (typeof payload[key] === "string") supplier[key] = payload[key];
+        }
+        for (const key of ["price", "moq"]) {
+          if (typeof payload[key] === "number") supplier[key] = payload[key];
+        }
+        record("你（拍板）", "更新供应商：" + supplier.name, "供应商");
+        rerender();
+        break;
+      }
+      case "createOrderDraft":
+        methods.createSalesOrderDraft({
+          customerId: payload.customerId,
+          productId: payload.productId,
+          qty: payload.quantity,
+          deliveryDate: payload.deliveryDate,
+          paymentTerms: payload.terms,
+          sourceText: payload.sourceMessage || "业务员整理，待核验",
+        });
+        break;
+      case "updateOrderDraft": {
+        const customerId = payload.customerId || payload.orderId;
+        const draft = state.uiV2.quoteDrafts?.[customerId];
+        if (!draft) throw Error("报价草稿不存在");
+        if (typeof payload.quantity === "number") {
+          draft.quote = { ...(draft.quote || {}), qty: payload.quantity };
+        }
+        if (payload.deliveryDate) draft.deliveryDate = payload.deliveryDate;
+        if (payload.terms) draft.paymentTerms = payload.terms;
+        if (payload.unitPrice) {
+          draft.quote = { ...(draft.quote || {}), approvedPrice: payload.unitPrice };
+        }
+        draft.updatedAt = new Date().toISOString();
+        record("你（拍板）", "更新订单草稿", "报价");
+        rerender();
+        break;
+      }
+      case "advanceOrderNode": {
+        const order = state.orders.find((item) => item.id === payload.orderId);
+        if (!order) throw Error("订单不存在");
+        const node = (order.nodes || []).find(
+          (item) => item.name === payload.node || item.id === payload.node,
+        );
+        if (!node) throw Error("订单节点不存在");
+        if (node.done) throw Error("该节点已完成");
+        node.done = true;
+        node.evidence = payload.evidence || "用户确认";
+        record("你（拍板）", "推进订单节点：" + node.name, "订单");
+        rerender();
+        break;
+      }
+      case "addChecklistItem": {
+        const title = String(payload.title || "").trim();
+        if (!title) throw Error("清单标题不能为空");
+        const task = {
+          id: "task-" + crypto.randomUUID().slice(0, 8),
+          productId: payload.productId || state.uiV2.currentProductId || null,
+          title: title.slice(0, 120),
+          done: false,
+          sourceActionId: actionId || null,
+          createdAt: new Date().toISOString(),
+        };
+        state.uiV2.acquisitionTasks = [
+          ...(state.uiV2.acquisitionTasks || []),
+          task,
+        ].slice(-100);
+        rerender();
+        break;
+      }
+      case "copyDraft":
+        throw Error("copyDraft 由界面直接复制");
+      default:
+        throw Error("未知动作：" + type);
+    }
+    if (actionId) {
+      state.uiV2.appliedActions = [...applied, actionId].slice(-100);
+    }
+    rerender();
+    return { ok: true };
+  },
+  toggleAcquisitionTask(taskId) {
+    const task = (state.uiV2.acquisitionTasks || []).find(
+      (item) => item.id === taskId,
+    );
+    if (!task) throw Error("任务不存在");
+    task.done = !task.done;
+    task.updatedAt = new Date().toISOString();
+    rerender();
+  },
   clearChat(role, context) {
     const type = context?.type || "global",
       id = context?.id || "";
@@ -637,7 +778,11 @@ Object.assign(methods, {
     rerender();
   },
   async chat(role, message, context) {
-    if (!["planner", "ops", "sales", "boss"].includes(role))
+    if (
+      !["planner", "ops", "sales", "boss", "legal", "finance", "support"].includes(
+        role,
+      )
+    )
       throw Error("未知角色");
     const type = context?.type || (context?.name ? "customer" : "global"),
       id = context?.id || "";
@@ -748,6 +893,9 @@ Object.assign(methods, {
         gaps: ready(),
         recentThreads: threadSummaries,
       };
+    }
+    if (["legal", "finance", "support"].includes(role)) {
+      facts.memoryExcerpts = searchMemory(state, message, 8);
     }
     if (!ready().length) Object.assign(facts, factsB());
     const roomId = "v3:" + JSON.stringify([type, id, role]);
@@ -864,6 +1012,7 @@ Object.assign(methods, {
         finish_step: Number.isInteger(data.finish_step) ? data.finish_step : null,
         mode: data.mode,
         reason: data.mode === "offline" ? warnings[0] || "" : "",
+        actions: Array.isArray(data.actions) ? data.actions : [],
       };
     } catch (error) {
       const reason =
@@ -1010,6 +1159,22 @@ Object.assign(methods, {
         role: "sales",
       });
     }
+    const serverActions = (result.actions || [])
+      .filter((action) => objectB(action) && action.id && action.label)
+      .map((action) => ({
+        ...action,
+        entityType: action.target?.entityType,
+        entityId: action.target?.entityId,
+      }));
+    const mergedActions = [...serverActions, ...msgActions].filter(
+      (action, index, list) =>
+        list.findIndex(
+          (other) =>
+            other.type === action.type &&
+            (other.entityId || other.label) ===
+              (action.entityId || action.label),
+        ) === index,
+    );
     room.messages.push({
       actor: role,
       text: result.reply,
@@ -1017,7 +1182,7 @@ Object.assign(methods, {
       at,
       reason: result.reason || undefined,
       candidate: salesCandidate,
-      actions: msgActions.length ? msgActions : undefined,
+      actions: mergedActions.length ? mergedActions.slice(0, 6) : undefined,
       citations: result.citations,
       warnings: msgWarnings,
     });

@@ -1,10 +1,19 @@
-export type ProfileKey = "budget" | "time" | "english" | "supply" | "risk";
+export type ProfileKey =
+  | "budget"
+  | "monthlyBudget"
+  | "cashReserve"
+  | "time"
+  | "english"
+  | "supply"
+  | "risk";
 export const profileFields: [
   ProfileKey,
   string,
   Record<string, string> | null,
 ][] = [
   ["budget", "启动预算", null],
+  ["monthlyBudget", "每月可投入", null],
+  ["cashReserve", "流动资金 / 储备", null],
   ["time", "时间投入", { full: "全职", part: "兼职", weekend: "周末" }],
   [
     "english",

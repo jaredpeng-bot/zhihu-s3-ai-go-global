@@ -2,6 +2,7 @@ import legacyHtml from "../../prototype/legacy-engine.html?raw";
 import type { Customer } from "./data";
 import { workspaceRules } from "./workspace-rules";
 import { v3Commands } from "./bridge-v3";
+import { searchMemory } from "./memory-search";
 import { offlineProfileProposal } from "./domain";
 export interface Citation {
   id: string;
@@ -85,6 +86,7 @@ export const bridgeScript = String.raw`
 (()=>{
  const rules=(${workspaceRules.toString()})();
  const offlineProfile=(${offlineProfileProposal.toString()});
+ const searchMemory=(${searchMemory.toString()});
  const listeners=new Set();
  const originalSupplierView=supSelected;
  supSelected=()=>state.suppliers.find(s=>s.id===state.supplierPreviewId)||originalSupplierView();

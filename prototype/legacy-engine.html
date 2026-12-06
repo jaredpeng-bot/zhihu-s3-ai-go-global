@@ -3778,6 +3778,7 @@ function checkedProfileB(value){
     if(allowed.includes(value[key]) && (value[key]!==state.profile[key] || !state.memory.known.includes(key)))result[key]=value[key];
   }
   if(typeof value.budget==='number' && Number.isInteger(value.budget) && value.budget>0 && value.budget<=10000000 && (value.budget!==state.profile.budget || !state.memory.known.includes('budget')))result.budget=value.budget;
+  for(const key of ['monthlyBudget','cashReserve']){if(typeof value[key]==='number' && Number.isInteger(value[key]) && value[key]>0 && value[key]<=10000000 && (value[key]!==state.profile[key] || !state.memory.known.includes(key)))result[key]=value[key];}
   if(typeof value.travel==='boolean' && (value.travel!==state.profile.travel || !state.memory.known.includes('travel')))result.travel=value.travel;
   for(const key of ['city','skills','style','excluded']){
     if(typeof value[key]==='string' && value[key].length<=300 && value[key]!==state.profile[key])result[key]=value[key];
@@ -3818,9 +3819,9 @@ function applyAgentPatchB(patch,text='',finishStep=null){
 }
 function conversationChoiceRowsB(){
   const p=state.pending || {},rows=[];
-  const labels={budget:'启动资金',time:'时间投入',english:'英文沟通',supply:'供应链',risk:'风险偏好',
+  const labels={budget:'启动资金',monthlyBudget:'每月可投入',cashReserve:'流动资金 / 储备',time:'时间投入',english:'英文沟通',supply:'供应链',risk:'风险偏好',
     market:'市场偏好',travel:'可验厂',city:'城市',skills:'技能',style:'偏好',excluded:'想避开的'};
-  const display=(key,value)=>key==='budget'?cny(value):
+  const display=(key,value)=>(key==='budget'||key==='monthlyBudget'||key==='cashReserve')?cny(value):
     (key==='time'?TIME_LABEL5[value]:key==='english'?ENG_LABEL5[value]:key==='supply'?SUP_LABEL5[value]:key==='risk'?RISK_LABEL5[value]:null) || String(value);
   for(const [key,value] of Object.entries(checkedProfileB(p.profile))){
     rows.push([labels[key],(state.memory.known.includes(key)?display(key,state.profile[key]):'待确认')+' → '+display(key,value)]);

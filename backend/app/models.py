@@ -23,7 +23,15 @@ ActionType = Literal[
     "startQuote",
     "focusCopilot",
     "previewPatch",
+    "createCustomer",
+    "updateCustomer",
+    "createSupplier",
+    "updateSupplier",
     "createOrderDraft",
+    "updateOrderDraft",
+    "advanceOrderNode",
+    "addChecklistItem",
+    "copyDraft",
 ]
 
 EntityType = Literal[
@@ -38,7 +46,7 @@ EntityType = Literal[
 
 
 class ChatRequest(BaseModel):
-    role: Literal["planner", "boss", "sales", "ops"] = "planner"
+    role: Literal["planner", "boss", "sales", "ops", "legal", "finance", "support"] = "planner"
     step: int | None = None
     message: str = ""
     state: dict[str, Any] = Field(default_factory=dict)

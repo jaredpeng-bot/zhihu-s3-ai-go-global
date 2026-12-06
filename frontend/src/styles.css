@@ -2809,3 +2809,158 @@ input[type="checkbox"] {
 .glossary-popover details p {
   margin-top: 6px;
 }
+
+.entity-page {
+  max-width: 1080px;
+}
+.entity-page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.order-flow-top {
+  margin: 6px 0 14px;
+  padding: 12px 14px;
+  background: #f8f9fb;
+  border: 1px solid var(--line, #e4e7ec);
+  border-radius: 8px;
+}
+.order-timeline-compact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-left: 0;
+  list-style: none;
+  margin: 8px 0;
+}
+.order-timeline-compact li {
+  flex: 1 1 150px;
+  border: 1px solid var(--line, #e4e7ec);
+  border-radius: 6px;
+  padding: 7px 9px;
+  background: white;
+  font-size: 12px;
+}
+.order-timeline-compact li.done {
+  border-color: #16865c;
+  background: #edf8f2;
+}
+.order-timeline-compact li b {
+  display: block;
+  font-size: 12px;
+}
+.button-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  border: 1px solid var(--line, #e4e7ec);
+  border-radius: 6px;
+  background: white;
+  color: var(--blue, #3458d4);
+  text-decoration: none;
+  font-size: 13px;
+}
+.button-link:hover {
+  border-color: var(--blue, #3458d4);
+}
+.guide-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+  margin: 10px 0;
+}
+.guide-card {
+  border: 1px solid var(--line, #e4e7ec);
+  border-radius: 8px;
+  background: white;
+  padding: 12px 14px;
+}
+.guide-card p {
+  margin: 6px 0 0;
+  color: #475467;
+  font-size: 12px;
+}
+.wizard-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(16, 24, 40, 0.35);
+  padding: 24px;
+}
+.wizard-card {
+  width: min(680px, 100%);
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  padding: 20px 22px;
+}
+.wizard-head,
+.wizard-foot {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.wizard-head h2 {
+  margin: 6px 0 0;
+  font-size: 20px;
+}
+.wizard-body {
+  margin: 16px 0;
+}
+.wizard-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
+}
+.wizard-option {
+  text-align: left;
+  border: 1px solid var(--line, #e4e7ec);
+  background: white;
+  border-radius: 8px;
+  padding: 10px 12px;
+  cursor: pointer;
+}
+.wizard-option b {
+  display: block;
+}
+.wizard-option small {
+  color: var(--muted, #667085);
+  font-size: 11px;
+}
+.wizard-option.active {
+  border-color: var(--blue, #3458d4);
+  box-shadow: 0 0 0 1px var(--blue, #3458d4) inset;
+}
+.wizard-foot {
+  align-items: center;
+  border-top: 1px solid var(--line, #e4e7ec);
+  padding-top: 12px;
+}
+.action-confirm-card {
+  margin: 8px 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--blue, #3458d4);
+  border-radius: 8px;
+  background: #eef2ff;
+}
+.action-confirm-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.action-confirm-card pre {
+  max-height: 140px;
+  overflow: auto;
+  font-size: 11px;
+  background: white;
+  border: 1px solid var(--line, #e4e7ec);
+  padding: 8px;
+  border-radius: 6px;
+}

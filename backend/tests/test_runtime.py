@@ -326,7 +326,7 @@ def test_unsourced_budget_patch_is_dropped():
 
     assert "budget" not in result.state_patch.get("profile", {})
     assert result.state_patch["profile"]["time"] == "part"
-    assert any("预算" in warning for warning in result.warnings)
+    assert any("资金" in warning or "预算" in warning for warning in result.warnings)
 
 
 def test_sourced_budget_patch_is_kept():
@@ -670,3 +670,87 @@ def test_selection_explanation_supports_frontend_shape():
     assert "市场 德国：82 分" in content
     assert "基础分+65" in content
     assert "品类命中：R03:认证成本高" in content
+
+
+def test_sales_can_propose_create_customer():
+    llm = FakeLLM(
+        [
+            tool_response(
+                "propose_action",
+                {
+                    "type": "createCustomer",
+                    "label": "新建客户",
+                    "payload": {"name": "PawCraft", "country": "德国"},
+                },
+            ),
+            text_response("客户候选已生成。"),
+        ]
+    )
+    result = run_chat(make_payload(role="sales"), [], llm=llm)
+
+    assert len(result.actions) == 1
+    assert result.actions[0].type == "createCustomer"
+    assert result.actions[0].requiresConfirm is True
+    assert result.state_patch == {}
+
+
+def test_legal_role_is_read_only_and_can_open_entities():
+    llm = FakeLLM(
+        [
+            tool_response(
+                "propose_action",
+                {
+                    "type": "openEntity",
+                    "label": "查看订单",
+                    "target": {"entityType": "order", "entityId": "o-1"},
+                },
+            ),
+            text_response("先看付款凭证。"),
+        ]
+    )
+    result = run_chat(make_payload(role="legal"), [], llm=llm)
+
+    assert len(result.actions) == 1
+    assert result.actions[0].type == "openEntity"
+    assert result.state_patch == {}
+
+
+def test_memory_excerpts_are_rendered_with_sources():
+    payload = make_payload(
+        role="legal",
+        facts={
+            "memoryExcerpts": [
+                {
+                    "id": "order:o-1",
+                    "sourceType": "order",
+                    "sourceId": "o-1",
+                    "at": "2026-12-06T18:00:00+08:00",
+                    "snippet": "订单 o-1 条款 T/T 30% 定金",
+                }
+            ]
+        },
+    )
+    content = build_messages(payload, [])[1]["content"]
+
+    assert "项目记忆摘录" in content
+    assert "[order o-1" in content
+    assert "T/T 30% 定金" in content
+    assert '"memoryExcerpts"' not in content
+
+
+def test_unsourced_monthly_budget_is_dropped():
+    payload = make_payload(message="每月投入三千元")
+    llm = FakeLLM(
+        [
+            tool_response(
+                "update_profile",
+                {"monthlyBudget": 3000, "cashReserve": 99999},
+            ),
+            text_response("记下了。"),
+        ]
+    )
+    result = run_chat(payload, [], llm=llm)
+
+    assert result.state_patch.get("profile", {}).get("monthlyBudget") == 3000
+    assert "cashReserve" not in result.state_patch.get("profile", {})
+    assert any("资金" in warning for warning in result.warnings)

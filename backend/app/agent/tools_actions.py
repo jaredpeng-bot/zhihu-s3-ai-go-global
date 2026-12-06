@@ -22,19 +22,50 @@ ACTION_TYPES = {
     "startQuote",
     "focusCopilot",
     "previewPatch",
+    "createCustomer",
+    "updateCustomer",
+    "createSupplier",
+    "updateSupplier",
     "createOrderDraft",
+    "updateOrderDraft",
+    "advanceOrderNode",
+    "addChecklistItem",
+    "copyDraft",
 }
 
 # 角色 → 允许提议的动作类型（docs/02_CONTRACTS.md 第 4 节）。
 ROLE_ACTION_TYPES: dict[str, set[str]] = {
     "planner": {"openEntity", "focusCopilot", "previewPatch"},
-    "sales": {"openEntity", "focusCopilot", "startQuote", "createOrderDraft"},
-    "ops": {"openEntity", "focusCopilot"},
+    "sales": {
+        "openEntity",
+        "focusCopilot",
+        "startQuote",
+        "createCustomer",
+        "updateCustomer",
+        "createSupplier",
+        "updateSupplier",
+        "createOrderDraft",
+        "updateOrderDraft",
+        "advanceOrderNode",
+    },
+    "ops": {"openEntity", "focusCopilot", "addChecklistItem", "copyDraft"},
     "boss": {"openEntity", "focusCopilot"},
+    "legal": {"openEntity", "focusCopilot"},
+    "finance": {"openEntity", "focusCopilot"},
+    "support": {"openEntity", "focusCopilot"},
 }
 
 # 需要用户确认的动作（服务端恒为 True，防模型/前端误标）。
-CONFIRM_TYPES = {"previewPatch", "createOrderDraft"}
+CONFIRM_TYPES = {
+    "previewPatch",
+    "createCustomer",
+    "updateCustomer",
+    "createSupplier",
+    "updateSupplier",
+    "createOrderDraft",
+    "updateOrderDraft",
+    "advanceOrderNode",
+}
 
 DEFAULT_LABELS = {
     "openEntity": "打开详情",
@@ -42,6 +73,14 @@ DEFAULT_LABELS = {
     "focusCopilot": "继续对话",
     "previewPatch": "预览变更",
     "createOrderDraft": "生成订单草稿",
+    "createCustomer": "新建客户",
+    "updateCustomer": "修改客户",
+    "createSupplier": "新建供应商",
+    "updateSupplier": "修改供应商",
+    "updateOrderDraft": "修改订单草稿",
+    "advanceOrderNode": "推进订单节点",
+    "addChecklistItem": "加入获客清单",
+    "copyDraft": "复制草稿",
 }
 
 ENTITY_TYPES = {
@@ -66,6 +105,33 @@ _ORDER_FIELDS = {
     "deliveryDate",
     "orderDate",
     "terms",
+}
+
+CUSTOMER_STAGES = {"new", "qualified", "contacted", "negotiating", "won", "archived"}
+CUSTOMER_FIELDS = {
+    "name",
+    "contact",
+    "email",
+    "country",
+    "category",
+    "stage",
+    "note",
+    "followUpDate",
+    "owner",
+}
+SUPPLIER_FIELDS = {"name", "belt", "source", "cert", "note", "price", "moq"}
+ORDER_PATCH_FIELDS = {
+    "buyer",
+    "customerId",
+    "supplierId",
+    "productId",
+    "quantity",
+    "currency",
+    "unitPrice",
+    "deliveryDate",
+    "orderDate",
+    "terms",
+    "note",
 }
 
 _ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
@@ -202,6 +268,49 @@ def _normalize_order_draft(payload: Any) -> tuple[dict[str, Any] | None, str | N
     )
 
 
+def _clean_fields(
+    payload: Any,
+    allowed: set[str],
+) -> tuple[dict[str, Any] | None, str | None]:
+    if not isinstance(payload, dict) or not payload:
+        return None, "payload 必须是非空对象"
+    unknown = sorted(key for key in payload if key not in allowed)
+    if unknown:
+        return None, f"payload 不允许字段：{unknown}"
+    cleaned: dict[str, Any] = {}
+    for key, value in payload.items():
+        if value is None:
+            continue
+        if key in {"price", "moq", "quantity", "unitPrice"}:
+            if not _positive_number(value):
+                return None, f"{key} 必须是正数或 null"
+            cleaned[key] = value
+        elif key in {"deliveryDate", "orderDate", "followUpDate"}:
+            text = _text(value, 10)
+            if text is None or not _ISO_DATE_RE.match(text):
+                return None, f"{key} 必须是 YYYY-MM-DD 或 null"
+            cleaned[key] = text
+        elif key == "stage":
+            if value not in CUSTOMER_STAGES:
+                return None, f"stage 必须是 {sorted(CUSTOMER_STAGES)} 之一"
+            cleaned[key] = value
+        else:
+            text = _text(value, 500 if key == "note" else 200)
+            if text is None:
+                return None, f"{key} 必须是非空字符串"
+            cleaned[key] = text
+    return cleaned, None
+
+
+def _require_id(payload: Any, key: str) -> tuple[str | None, str | None]:
+    if not isinstance(payload, dict):
+        return None, "payload 必须是对象"
+    value = _identifier(payload.get(key))
+    if value is None:
+        return None, f"{key} 必须是有效 ID"
+    return value, None
+
+
 def propose_action(
     args: dict[str, Any],
     state: dict[str, Any] | None = None,
@@ -239,6 +348,64 @@ def propose_action(
         payload, error = _normalize_preview_patch(raw_payload)
         if error:
             return ToolResult(ok=False, error=error)
+    elif action_type in {"createCustomer", "createSupplier"}:
+        payload, error = _clean_fields(
+            raw_payload,
+            CUSTOMER_FIELDS if action_type == "createCustomer" else SUPPLIER_FIELDS,
+        )
+        if error:
+            return ToolResult(ok=False, error=error)
+        if not payload or "name" not in payload:
+            return ToolResult(ok=False, error=f"{action_type} 需要 name")
+    elif action_type in {"updateCustomer", "updateSupplier", "updateOrderDraft"}:
+        id_key = (
+            "customerId"
+            if action_type == "updateCustomer"
+            else "supplierId"
+            if action_type == "updateSupplier"
+            else "orderId"
+        )
+        fields = (
+            CUSTOMER_FIELDS
+            if action_type == "updateCustomer"
+            else SUPPLIER_FIELDS
+            if action_type == "updateSupplier"
+            else ORDER_PATCH_FIELDS
+        )
+        target_id, id_error = _require_id(raw_payload, id_key)
+        if id_error:
+            return ToolResult(ok=False, error=id_error)
+        patch, patch_error = _clean_fields(
+            {k: v for k, v in (raw_payload or {}).items() if k != id_key},
+            fields,
+        )
+        if patch_error:
+            return ToolResult(ok=False, error=patch_error)
+        if not patch:
+            return ToolResult(ok=False, error="没有可更新的字段")
+        payload = {id_key: target_id, **patch}
+    elif action_type == "advanceOrderNode":
+        order_id, id_error = _require_id(raw_payload, "orderId")
+        if id_error:
+            return ToolResult(ok=False, error=id_error)
+        node = _text((raw_payload or {}).get("node"), 80)
+        if node is None:
+            return ToolResult(ok=False, error="advanceOrderNode 需要 node")
+        evidence = _text((raw_payload or {}).get("evidence"), 500)
+        payload = {"orderId": order_id, "node": node, "evidence": evidence}
+    elif action_type == "addChecklistItem":
+        product_id, id_error = _require_id(raw_payload, "productId")
+        if id_error:
+            return ToolResult(ok=False, error=id_error)
+        title = _text((raw_payload or {}).get("title"), 120)
+        if title is None:
+            return ToolResult(ok=False, error="addChecklistItem 需要 title")
+        payload = {"productId": product_id, "title": title}
+    elif action_type == "copyDraft":
+        draft = _text((raw_payload or {}).get("text"), 2000)
+        if draft is None:
+            return ToolResult(ok=False, error="copyDraft 需要 text")
+        payload = {"text": draft}
     elif action_type == "createOrderDraft":
         payload, error = _normalize_order_draft(raw_payload)
         if error:

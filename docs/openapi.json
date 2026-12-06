@@ -468,7 +468,15 @@
               "startQuote",
               "focusCopilot",
               "previewPatch",
-              "createOrderDraft"
+              "createCustomer",
+              "updateCustomer",
+              "createSupplier",
+              "updateSupplier",
+              "createOrderDraft",
+              "updateOrderDraft",
+              "advanceOrderNode",
+              "addChecklistItem",
+              "copyDraft"
             ],
             "title": "Type"
           },
@@ -532,7 +540,10 @@
               "planner",
               "boss",
               "sales",
-              "ops"
+              "ops",
+              "legal",
+              "finance",
+              "support"
             ],
             "title": "Role",
             "default": "planner"

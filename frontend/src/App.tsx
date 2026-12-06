@@ -114,6 +114,43 @@ const navigation = [
   { id: "analytics", label: "数据分析", en: "Analytics", icon: Activity },
   { id: "profile", label: "个人档案", en: "My profile", icon: FileText },
 ];
+const ENTITY_PATHS: Record<string, Entity["type"]> = {
+  customers: "customer",
+  suppliers: "supplier",
+  orders: "order",
+  products: "product",
+};
+
+function parseEntityHash(): Entity | null {
+  const match = /^#\/(customers|suppliers|orders|products)\/([A-Za-z0-9_-]+)/.exec(
+    window.location.hash,
+  );
+  if (!match) return null;
+  return { type: ENTITY_PATHS[match[1]], id: match[2] };
+}
+
+function entityHash(item: Entity): string {
+  const section =
+    item.type === "customer"
+      ? "customers"
+      : item.type === "supplier"
+        ? "suppliers"
+        : item.type === "order"
+          ? "orders"
+          : "products";
+  return `#/${section}/${item.id}`;
+}
+
+function entityBackPage(type: Entity["type"]): string {
+  return type === "customer"
+    ? "customers"
+    : type === "supplier"
+      ? "suppliers"
+      : type === "order"
+        ? "orders"
+        : "markets";
+}
+
 type TermAnchor = {
   id: string;
   rect?: { x: number; y: number; width: number; height: number };
@@ -189,6 +226,13 @@ export default function App() {
       setEntitySelection(null);
       setContextEntity(null);
       setQuoteCustomer(null);
+      if (window.location.hash) {
+        history.replaceState(
+          null,
+          "",
+          window.location.pathname + window.location.search,
+        );
+      }
       engine?.invoke("setContext", "global", "");
       setMobileNav(false);
     },
@@ -206,6 +250,13 @@ export default function App() {
       setEntitySelection(null);
       setContextEntity(null);
       setQuoteCustomer(null);
+      if (window.location.hash) {
+        history.replaceState(
+          null,
+          "",
+          window.location.pathname + window.location.search,
+        );
+      }
       setPage("overview");
       setSelected(null);
       setDetail(null);
@@ -245,6 +296,30 @@ export default function App() {
       window.removeEventListener("trade:glossary", handle);
       window.removeEventListener("pagehide", flush);
     };
+  }, [engine]);
+
+  useEffect(() => {
+    const sync = () => {
+      const item = parseEntityHash();
+      if (!item) {
+        setEntitySelection(null);
+        setContextEntity(null);
+        return;
+      }
+      setEntitySelection(item);
+      setContextEntity(item);
+      setPage(entityBackPage(item.type));
+      if (item.type !== "product") {
+        try {
+          engine?.invoke("openEntity", item.type, item.id);
+        } catch {
+          // 记录可能已删除：详情页会显示空态，不阻断路由。
+        }
+      }
+    };
+    sync();
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
   }, [engine]);
 
   const closeTerm = useCallback(() => {
@@ -302,10 +377,17 @@ export default function App() {
   const openEntity = useCallback(
     (item: Entity) => {
       try {
-        engine?.invoke("openEntity", item.type, item.id);
+        if (item.type !== "product") {
+          engine?.invoke("openEntity", item.type, item.id);
+        }
         setEntitySelection(item);
         setContextEntity(item);
         setQuoteCustomer(null);
+        setPage(entityBackPage(item.type));
+        const hash = entityHash(item);
+        if (window.location.hash !== hash) {
+          history.pushState(null, "", hash);
+        }
       } catch (e) {
         notify((e as Error).message);
       }
@@ -789,6 +871,26 @@ export default function App() {
                     可随时在设置继续起步；跳过说明不会绕过报价核验。
                   </small>
                 </section>
+              ) : entitySelection ? (
+                <section className="surface entity-page">
+                  <div className="entity-page-head">
+                    <button
+                      className="text-button"
+                      onClick={() => navigate(entityBackPage(entitySelection.type))}
+                    >
+                      ← 返回列表
+                    </button>
+                    <span className="tiny-label">业务详情</span>
+                  </div>
+                  {engine && (
+                    <EntityDetails
+                      selection={entitySelection}
+                      view={view}
+                      engine={engine}
+                      actions={actions}
+                    />
+                  )}
+                </section>
               ) : (
                 <>
                   {page === "customers" && engine && (
@@ -1055,36 +1157,7 @@ export default function App() {
         />
       )}
 
-      <Sheet
-        open={!!entitySelection}
-        onOpenChange={(open) => {
-          if (!open) {
-            setEntitySelection(null);
-            setContextEntity(null);
-            engine?.invoke("setContext", "global", "");
-          }
-        }}
-      >
-        <SheetContent
-          title={
-            entitySelection?.type === "customer"
-              ? "客户详情"
-              : entitySelection?.type === "supplier"
-                ? "供应商详情"
-                : "订单详情"
-          }
-        >
-          {entitySelection && view && engine && (
-            <EntityDetails
-              key={entitySelection.type + entitySelection.id}
-              selection={entitySelection}
-              view={view}
-              engine={engine}
-              actions={actions}
-            />
-          )}
-        </SheetContent>
-      </Sheet>
+
       <Sheet
         open={!!quoteCustomer}
         onOpenChange={(open) => {

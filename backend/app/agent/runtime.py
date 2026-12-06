@@ -176,6 +176,9 @@ ROLE_TOOLS: dict[str, set[str]] = {
     "sales": {"propose_action"},
     "ops": {"propose_action"},
     "boss": {"propose_action"},
+    "legal": {"propose_action"},
+    "finance": {"propose_action"},
+    "support": {"propose_action"},
 }
 
 # 角色 → 允许写入的 state_patch 顶层字段。
@@ -184,6 +187,9 @@ ROLE_PATCH_KEYS: dict[str, set[str]] = {
     "sales": set(),
     "ops": set(),
     "boss": set(),
+    "legal": set(),
+    "finance": set(),
+    "support": set(),
 }
 
 ROLE_NAMES = {
@@ -191,6 +197,9 @@ ROLE_NAMES = {
     "boss": "总管",
     "sales": "业务员",
     "ops": "运营",
+    "legal": "法务",
+    "finance": "财务",
+    "support": "客服",
 }
 
 # B 的角色 prompt 放在 backend/agent/prompts/；planner 暂时仍用内置 prompt。
@@ -199,6 +208,9 @@ PROMPT_FILES = {
     "boss": "boss.md",
     "sales": "sales_growth.md",
     "ops": "ops.md",
+    "legal": "legal.md",
+    "finance": "finance.md",
+    "support": "support.md",
 }
 
 SYSTEM_PROMPT = """你是外贸新手工作台里的{role}。
@@ -348,6 +360,25 @@ def _render_selection_explanation(value: Any) -> str:
     return "\n".join(lines)[:1200]
 
 
+def _render_memory_excerpts(value: Any) -> str:
+    """把 facts.memoryExcerpts 压成带来源 ID 的短文本（只读）。"""
+    if not isinstance(value, list):
+        return ""
+    lines: list[str] = []
+    for item in value[:8]:
+        if not isinstance(item, dict):
+            continue
+        snippet = str(item.get("snippet") or "").strip()[:200]
+        if not snippet:
+            continue
+        source_type = str(item.get("sourceType") or "memory")[:40]
+        source_id = str(item.get("sourceId") or "")[:80]
+        at = str(item.get("at") or "")[:40]
+        prefix = f"[{source_type} {source_id}" + (f" {at}" if at else "") + "]"
+        lines.append(f"- {prefix} {snippet}")
+    return "\n".join(lines)[:1500]
+
+
 def build_messages(
     payload: ChatRequest,
     citations: list[Citation],
@@ -355,6 +386,9 @@ def build_messages(
     facts_data = dict(payload.facts)
     explanation = _render_selection_explanation(
         facts_data.pop("selectionExplanation", None)
+    )
+    memory_text = _render_memory_excerpts(
+        facts_data.pop("memoryExcerpts", None)
     )
     facts = json.dumps(facts_data, ensure_ascii=False)[:2000]
     state = json.dumps(payload.state, ensure_ascii=False)[:3000]
@@ -377,6 +411,11 @@ def build_messages(
         user_content += (
             "\n选择依据（页面规则引擎计算结果，只能引用，不能改写）：\n"
             f"{explanation}"
+        )
+    if memory_text:
+        user_content += (
+            "\n项目记忆摘录（只读；回答必须引用来源 ID，未知 ID 不得当成事实）：\n"
+            f"{memory_text}"
         )
     return [
         {
@@ -459,7 +498,7 @@ def _action_policy(
             return None, f"动作里的数字缺少来源：{number:g}"
 
     action_payload = raw.get("payload") or {}
-    if action_type == "createOrderDraft":
+    if action_type in {"createOrderDraft", "updateOrderDraft"}:
         for key in ("deliveryDate", "orderDate"):
             value = action_payload.get(key)
             if value and not date_is_sourced(
@@ -912,19 +951,29 @@ def run_chat(
             # 给预算。用户消息、facts、已确认 state 里都没有的预算，直接拦掉。
             if result.ok and name == "update_profile":
                 profile_patch = result.patch.get("profile")
-                if isinstance(profile_patch, dict) and "budget" in profile_patch:
+                if isinstance(profile_patch, dict):
                     allowed = sourced_numbers(payload.facts, state, payload.message)
-                    if not is_sourced(profile_patch["budget"], allowed):
+                    blocked = [
+                        key
+                        for key in ("budget", "monthlyBudget", "cashReserve")
+                        if key in profile_patch
+                        and not is_sourced(profile_patch[key], allowed)
+                    ]
+                    if blocked:
                         rest = {
                             key: value
                             for key, value in profile_patch.items()
-                            if key != "budget"
+                            if key not in blocked
                         }
-                        warnings.append("拦截未溯源预算候选：预算没有出现在用户消息或已确认资料里")
+                        warnings.append(
+                            "拦截未溯源资金候选："
+                            + "、".join(blocked)
+                            + " 没有出现在用户消息或已确认资料里"
+                        )
                         result = (
                             ToolResult(ok=True, patch={"profile": rest})
                             if rest
-                            else ToolResult(ok=False, error="预算缺少来源，未写入候选")
+                            else ToolResult(ok=False, error="资金字段缺少来源，未写入候选")
                         )
 
             trace.event(

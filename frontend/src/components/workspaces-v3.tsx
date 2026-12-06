@@ -11,7 +11,10 @@ import {
 import { Onboarding } from "./onboarding";
 import type { ProjectView, TradeEngine } from "../engine";
 
-export type Entity = { type: "customer" | "supplier" | "order"; id: string };
+export type Entity = {
+  type: "customer" | "supplier" | "order" | "product";
+  id: string;
+};
 export type Actions = {
   open: (e: Entity) => void;
   quote: (id: string) => void;
@@ -89,8 +92,9 @@ export function CustomerWorkspace({
       initialTab || (customers.length ? "customers" : "methods"),
     ),
     [preview, setPreview] = useState(false),
-    [keywords, setKeywords] = useState(""),
-    [queries, setQueries] = useState("");
+    [selectedProductId, setSelectedProductId] = useState(
+      view.state.uiV2?.currentProductId || "",
+    );
   const currentMarket = view.onboarding.marketConfirmed
     ? view.markets.find((m) => m.id === view.state.marketId)
     : null;
@@ -121,94 +125,163 @@ export function CustomerWorkspace({
       {tab === "methods" && (
         <section className="surface task-surface">
           <span className="eyebrow">DISCOVER WITH INTENT</span>
-          <h2>三步找对客户，草稿确认后再联系。</h2>
-          <p>
-            当前方向：{currentCategory ? currentCategory.name : "待确认品类"}
-            {currentMarket ? ` · ${currentMarket.name}` : ""}。
-            下方只生成检索式与联系草稿，不自动发信，也不声称已找到真实买家。
-          </p>
-          <ol className="guide-steps">
-            <li>在 Facebook 群组 / LinkedIn / Google 用下方检索式找目标买家或分销商。</li>
-            <li>核对对方官网、社媒活跃度与采购品类，再手工录入“客户管理”。</li>
-            <li>复制下方联系草稿，补齐真实规格后由你本人发送。</li>
-          </ol>
-          <label className="field">
-            产品 / 客户关键词
-            <input
-              className="input"
-              value={keywords}
-              onChange={(e) => setKeywords(e.target.value)}
-              placeholder={
-                currentCategory
-                  ? `例如：${currentCategory.name} 经销商`
-                  : "例如：宠物牵引绳 经销商"
-              }
-            />
-          </label>
-          <Button
-            variant="default"
-            disabled={!keywords.trim() && !currentCategory}
-            onClick={() => {
-              const kw = (
-                keywords.trim() ||
-                currentCategory?.en ||
-                currentCategory?.name ||
-                ""
-              ).trim();
-              const region = currentMarket?.en || currentMarket?.name || "";
-              setQueries(
-                [
-                  `${kw} ${region} importer distributor`.trim(),
-                  `${kw} ${region} wholesale buyer contact`.trim(),
-                  `site:facebook.com "${kw}" wholesale OR retail`.trim(),
-                ].join("\n"),
+          <h2>选一个产品，再找客户。</h2>
+          {(() => {
+            const products: any[] = view.state.uiV2?.products || [];
+            const product =
+              products.find((item) => item.id === selectedProductId) ||
+              products.find(
+                (item) => item.id === view.state.uiV2?.currentProductId,
+              ) ||
+              products[0] ||
+              null;
+            const market = product?.marketId
+              ? view.markets.find((item: any) => item.id === product.marketId)
+              : currentMarket;
+            const category = product?.categoryId
+              ? view.categories.find((item: any) => item.id === product.categoryId)
+              : currentCategory;
+            const query = encodeURIComponent(
+              [product?.name || category?.name || "", market?.en || ""]
+                .filter(Boolean)
+                .join(" "),
+            );
+            const links = [
+              [
+                "Facebook 群组 / 主页",
+                `https://www.facebook.com/search/groups/?q=${query}`,
+              ],
+              [
+                "LinkedIn 采购负责人",
+                `https://www.linkedin.com/search/results/people/?keywords=${query}`,
+              ],
+              [
+                "Google 经销商 / 进口商",
+                `https://www.google.com/search?q=${encodeURIComponent(
+                  `${product?.name || category?.name || ""} ${
+                    market?.en || ""
+                  } importer distributor`,
+                )}`,
+              ],
+            ];
+            const tasks = (view.state.uiV2?.acquisitionTasks || []).filter(
+              (task: any) => !product || !task.productId || task.productId === product.id,
+            );
+            if (!products.length) {
+              return (
+                <Empty
+                  title="先在市场与选品创建产品"
+                  description="获客动作要挂在具体产品上；没有产品时不会编造关键词或客户。"
+                  action="去市场与选品"
+                  onClick={() => actions.go("markets")}
+                />
               );
-            }}
-          >
-            生成检索清单
-            <Search size={14} />
-          </Button>
-          {queries && (
-            <>
-              <pre className="query-output">{queries}</pre>
-              <div className="inline-actions">
-                <Button
-                  onClick={() =>
-                    navigator.clipboard
-                      .writeText(queries)
-                      .then(() => actions.notify("检索式已复制"))
-                      .catch(() => actions.notify("请手动复制检索式"))
-                  }
-                >
-                  复制检索式
-                </Button>
-                <Button
-                  onClick={() =>
-                    navigator.clipboard
-                      .writeText(outreachDraft)
-                      .then(() => actions.notify("联系草稿已复制（不会自动发送）"))
-                      .catch(() => actions.notify("请手动复制草稿"))
-                  }
-                >
-                  复制英文联系草稿
-                </Button>
-              </div>
-            </>
-          )}
-          <div className="inline-actions">
-            <button
-              className="text-button"
-              onClick={() => actions.focus("ops")}
-            >
-              向运营询问平台获客方法
-            </button>
-            <button
-              className="text-button"
-              onClick={() => setTab("customers")}
-            >
-              前往客户管理录入买家 →
-            </button>
-          </div>
+            }
+            return (
+              <>
+                <label className="field">
+                  为哪个产品找客户
+                  <select
+                    className="input"
+                    value={product?.id || ""}
+                    onChange={(event) => setSelectedProductId(event.target.value)}
+                  >
+                    {products.map((item: any) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name}
+                        {item.marketId ? ` · ${item.marketId}` : ""}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <p className="muted">
+                  当前方向：{category?.name || "品类待补充"} ·{" "}
+                  {market?.name || "市场待补充"}。本页只提供入口、方法与草稿，不声称已找到客户。
+                </p>
+                <div className="inline-actions">
+                  {links.map(([label, url]) => (
+                    <a
+                      key={label}
+                      className="button-link"
+                      href={url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {label} ↗
+                    </a>
+                  ))}
+                </div>
+                <h3>怎么做</h3>
+                <div className="guide-cards">
+                  {[
+                    [
+                      "15 秒产品视频分镜",
+                      "① 手持产品 3 秒展示细节 ② 使用场景 5 秒 ③ 包装/定制 4 秒 ④ 结尾一句英文卖点。手机竖拍即可，不露脸也可以。",
+                    ],
+                    [
+                      "Facebook 第一条",
+                      "先完善主页：头像、封面、一句英文简介、联系方式。第一条发产品视频 + 3 张细节图 + 一句「MOQ 与交期可私信确认」。",
+                    ],
+                    [
+                      "LinkedIn 找人",
+                      "搜「产品词 + importer / distributor / sourcing」；优先看职位含 Purchasing / Sourcing 的人；先评论再私信，不群发。",
+                    ],
+                    [
+                      "开发信结构",
+                      "一句来意 + 产品与市场匹配点 + 可提供的资料（规格/认证/样品）+ 一个明确问题。未知信息写待确认，不编价格。",
+                    ],
+                  ].map(([title, text]) => (
+                    <article className="guide-card" key={title}>
+                      <b>{title}</b>
+                      <p>{text}</p>
+                    </article>
+                  ))}
+                </div>
+                <div className="inline-actions">
+                  <Button
+                    variant="default"
+                    onClick={() =>
+                      navigator.clipboard
+                        .writeText(outreachDraft)
+                        .then(() => actions.notify("联系草稿已复制（不会自动发送）"))
+                        .catch(() => actions.notify("请手动复制草稿"))
+                    }
+                  >
+                    复制英文联系草稿
+                  </Button>
+                  <button
+                    className="text-button"
+                    onClick={() => actions.focus("ops")}
+                  >
+                    向运营询问平台获客方法
+                  </button>
+                </div>
+                <h3>获客动作清单</h3>
+                {tasks.length ? (
+                  tasks.map((task: any) => (
+                    <label className="check-label" key={task.id}>
+                      <input
+                        type="checkbox"
+                        checked={!!task.done}
+                        onChange={() => {
+                          try {
+                            engine.invoke("toggleAcquisitionTask", task.id);
+                          } catch (error) {
+                            actions.notify((error as Error).message);
+                          }
+                        }}
+                      />
+                      {task.title}
+                    </label>
+                  ))
+                ) : (
+                  <p className="muted">
+                    和右侧运营聊完后，采纳它的建议，动作会出现在这里。
+                  </p>
+                )}
+              </>
+            );
+          })()}
         </section>
       )}
       {tab === "customers" && (
@@ -801,7 +874,10 @@ export function MarketsV3({
   engine: TradeEngine;
   actions: Actions;
 }) {
-  const [tab, setTab] = useState("market");
+  const [tab, setTab] = useState(
+      view.onboarding.status === "completed" ? "products" : "market",
+    ),
+    [wizardOpen, setWizardOpen] = useState(false);
   useEffect(() => {
     if (
       ["budget", "time", "english", "supply", "risk"].every((k) =>
@@ -860,19 +936,7 @@ export function MarketsV3({
               <small className="muted">待确认市场与品类后自动生成产品</small>
             )}
           </div>
-          <Button
-            size="sm"
-            onClick={() => {
-              const name = window.prompt("输入新产品名称（如：硅胶折叠碗）：");
-              if (!name?.trim()) return;
-              try {
-                engine.invoke("createProduct", { name: name.trim() });
-                actions.notify("已创建新产品并切换上下文");
-              } catch (err) {
-                actions.notify((err as Error).message);
-              }
-            }}
-          >
+          <Button size="sm" onClick={() => setWizardOpen(true)}>
             <Plus size={13} />
             新建产品
           </Button>
@@ -921,6 +985,7 @@ export function MarketsV3({
       </section>
       <Tabs
         items={[
+          ["products", "我的产品"],
           ["market", "市场对比"],
           ["category", "品类匹配"],
           ["cost", "成本测算"],
@@ -934,7 +999,101 @@ export function MarketsV3({
             engine.invoke("onboardingStep", 3);
         }}
       />
-      {tab === "cost" ? (
+      {tab === "products" ? (
+        <section className="surface task-surface">
+          <div className="section-heading">
+            <div>
+              <span className="eyebrow">PRODUCT PORTFOLIO</span>
+              <h2>一个产品，一条完整业务链。</h2>
+            </div>
+            <Button variant="default" onClick={() => setWizardOpen(true)}>
+              <Plus size={14} />
+              创建新产品
+            </Button>
+          </div>
+          {products.length ? (
+            <div className="table-scroll">
+              <table className="business-table">
+                <thead>
+                  <tr>
+                    <th>产品</th>
+                    <th>市场</th>
+                    <th>品类</th>
+                    <th>供应商</th>
+                    <th>客户</th>
+                    <th>订单</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {products.map((product: any) => {
+                    const suppliers = (view.state.uiV2?.productSuppliers || []).filter(
+                      (r: any) => r.productId === product.id,
+                    ).length;
+                    const customers = (view.state.uiV2?.productCustomers || []).filter(
+                      (r: any) => r.productId === product.id,
+                    ).length;
+                    const orders = (view.state.orders || []).filter(
+                      (o: any) => !o.sample && o.productId === product.id,
+                    ).length;
+                    return (
+                      <tr key={product.id}>
+                        <td>
+                          <b>{product.name}</b>
+                          <small className="cell-sub">
+                            {product.id === currentProductId
+                              ? "当前产品"
+                              : product.status === "archived"
+                                ? "已归档"
+                                : "产品"}
+                          </small>
+                        </td>
+                        <td>
+                          {product.marketId
+                            ? view.markets.find(
+                                (m: any) => m.id === product.marketId,
+                              )?.name || product.marketId
+                            : "待补充"}
+                        </td>
+                        <td>
+                          {product.categoryId
+                            ? view.categories.find(
+                                (c: any) => c.id === product.categoryId,
+                              )?.name || product.categoryId
+                            : "待补充"}
+                        </td>
+                        <td>{suppliers}</td>
+                        <td>{customers}</td>
+                        <td>{orders}</td>
+                        <td>
+                          <Button
+                            size="sm"
+                            onClick={() =>
+                              actions.open({
+                                type: "product",
+                                id: product.id,
+                              })
+                            }
+                          >
+                            查看详情
+                          </Button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <Empty
+              title="还没有产品"
+              description="创建产品会先选择目标市场与品类，再生成产品；不会用默认值替你决定。"
+              action="创建第一个产品"
+              onClick={() => setWizardOpen(true)}
+            />
+          )}
+        </section>
+      ) : tab === "cost" ? (
         <CostEstimate view={view} engine={engine} notify={actions.notify} />
       ) : (
         <Onboarding
@@ -945,7 +1104,180 @@ export function MarketsV3({
           onStepChat={() => actions.focus("planner")}
         />
       )}
+      {wizardOpen && (
+        <ProductWizard
+          view={view}
+          engine={engine}
+          notify={actions.notify}
+          onAskPlanner={() => actions.focus("planner")}
+          onClose={() => setWizardOpen(false)}
+        />
+      )}
     </>
+  );
+}
+
+function ProductWizard({
+  view,
+  engine,
+  notify,
+  onAskPlanner,
+  onClose,
+}: {
+  view: ProjectView;
+  engine: TradeEngine;
+  notify: (s: string) => void;
+  onAskPlanner: () => void;
+  onClose: () => void;
+}) {
+  const [step, setStep] = useState(0),
+    [marketId, setMarketId] = useState(view.state.marketId || ""),
+    [categoryId, setCategoryId] = useState(""),
+    [name, setName] = useState("");
+  const market = view.markets.find((m: any) => m.id === marketId);
+  const category = view.categories.find((c: any) => c.id === categoryId);
+  const usable = view.categories.filter(
+    (c: any) => c.evaluation?.result !== "exclude",
+  );
+  const canNext =
+    (step === 0 && !!marketId) ||
+    (step === 1 && !!categoryId) ||
+    step === 2;
+  const create = () => {
+    try {
+      engine.invoke("createProduct", {
+        name: name.trim() || category?.name || "新产品",
+        marketId,
+        categoryId,
+        source: "向导创建",
+        selection: {
+          marketId,
+          categoryId,
+          ruleVersion: "v3-market-1",
+          confirmedAt: new Date().toISOString(),
+        },
+      });
+      notify("产品已创建并设为当前产品");
+      onClose();
+    } catch (error) {
+      notify((error as Error).message);
+    }
+  };
+  return (
+    <div className="wizard-backdrop" role="dialog" aria-modal="true">
+      <section className="surface wizard-card" aria-label="创建新产品">
+        <header className="wizard-head">
+          <div>
+            <span className="tiny-label">创建新产品 · 第 {step + 1}/3 步</span>
+            <h2>和规划师一起，先定方向再建产品。</h2>
+          </div>
+          <button className="icon-button" aria-label="关闭" onClick={onClose}>
+            ×
+          </button>
+        </header>
+        {step === 0 && (
+          <div className="wizard-body">
+            <p className="muted">选择目标市场。分数是规则分，不是成功概率。</p>
+            <div className="wizard-options">
+              {view.markets.map((item: any) => (
+                <button
+                  key={item.id}
+                  className={
+                    "wizard-option " + (marketId === item.id ? "active" : "")
+                  }
+                  onClick={() => setMarketId(item.id)}
+                >
+                  <b>{item.name}</b>
+                  <small>
+                    {item.score == null ? "资料不全" : item.score + " 分"}
+                    {item.explanation?.reason
+                      ? " · " + item.explanation.reason
+                      : ""}
+                  </small>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {step === 1 && (
+          <div className="wizard-body">
+            <p className="muted">
+              当前市场：{market?.name || "待选择"}。硬门槛排除的品类不可选。
+            </p>
+            <div className="wizard-options">
+              {usable.map((item: any) => (
+                <button
+                  key={item.id}
+                  className={
+                    "wizard-option " + (categoryId === item.id ? "active" : "")
+                  }
+                  onClick={() => setCategoryId(item.id)}
+                >
+                  <b>{item.name}</b>
+                  <small>{item.evaluation?.result || "待测算"}</small>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {step === 2 && (
+          <div className="wizard-body">
+            <label className="field">
+              产品名称
+              <input
+                className="input"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                placeholder={category?.name || "例如：硅胶折叠碗"}
+              />
+            </label>
+            <dl className="record-properties">
+              <div>
+                <dt>市场</dt>
+                <dd>{market?.name || "待选择"}</dd>
+              </div>
+              <div>
+                <dt>品类</dt>
+                <dd>{category?.name || "待选择"}</dd>
+              </div>
+              <div>
+                <dt>选择依据</dt>
+                <dd>规则引擎 · 确认后写入产品</dd>
+              </div>
+            </dl>
+            <p className="inline-note">
+              产品确认后会设为当前产品；供应商、客户和订单都挂在这个产品下。
+            </p>
+          </div>
+        )}
+        <footer className="wizard-foot">
+          <button className="text-button" onClick={onAskPlanner}>
+            和规划师聊这个方向
+          </button>
+          <div className="inline-actions">
+            <Button
+              onClick={() => setStep((value) => Math.max(0, value - 1))}
+              disabled={step === 0}
+            >
+              上一步
+            </Button>
+            {step < 2 ? (
+              <Button
+                variant="default"
+                disabled={!canNext}
+                onClick={() => setStep((value) => value + 1)}
+              >
+                下一步
+              </Button>
+            ) : (
+              <Button variant="default" onClick={create}>
+                创建产品
+              </Button>
+            )}
+          </div>
+        </footer>
+      </section>
+    </div>
   );
 }
 
@@ -1228,7 +1560,9 @@ export function EntityDetails({
       ? view.state.customers
       : selection.type === "supplier"
         ? view.state.suppliers
-        : view.state.orders
+        : selection.type === "order"
+          ? view.state.orders
+          : view.state.uiV2?.products || []
   ).find((x: any) => x.id === selection.id);
   const [note, setNote] = useState(x?.note || ""),
     [evidence, setEvidence] = useState(""),
@@ -1274,6 +1608,145 @@ export function EntityDetails({
         向 AI 团队询问此对象
         <Sparkles size={14} />
       </Button>
+      {selection.type === "product" && (
+        <>
+          <dl className="record-properties">
+            <div>
+              <dt>市场</dt>
+              <dd>
+                {x.marketId
+                  ? view.markets.find((m: any) => m.id === x.marketId)?.name ||
+                    x.marketId
+                  : "待补充"}
+              </dd>
+            </div>
+            <div>
+              <dt>品类</dt>
+              <dd>
+                {x.categoryId
+                  ? view.categories.find((c: any) => c.id === x.categoryId)
+                      ?.name || x.categoryId
+                  : "待补充"}
+              </dd>
+            </div>
+            <div>
+              <dt>状态</dt>
+              <dd>{x.status === "archived" ? "已归档" : "进行中"}</dd>
+            </div>
+            <div>
+              <dt>来源</dt>
+              <dd>{x.source || "待补充"}</dd>
+            </div>
+          </dl>
+          {x.selection && (
+            <div className="data-notice">
+              <b>选择依据：</b>
+              {x.selection.ruleVersion || "规则引擎"} ·{" "}
+              {x.selection.marketId || "市场待补充"} ·{" "}
+              {x.selection.categoryId || "品类待补充"}
+            </div>
+          )}
+          {(() => {
+            const suppliers = (view.state.uiV2?.productSuppliers || []).filter(
+              (r: any) => r.productId === x.id,
+            );
+            const customers = (view.state.uiV2?.productCustomers || []).filter(
+              (r: any) => r.productId === x.id,
+            );
+            const orders = (view.state.orders || []).filter(
+              (o: any) => !o.sample && o.productId === x.id,
+            );
+            return (
+              <>
+                <h3>关联供应商 · {suppliers.length}</h3>
+                {suppliers.length ? (
+                  suppliers.map((r: any) => {
+                    const s = view.state.suppliers.find(
+                      (item: any) => item.id === r.supplierId,
+                    );
+                    return (
+                      <button
+                        className="task-item"
+                        key={r.supplierId}
+                        onClick={() =>
+                          actions.open({ type: "supplier", id: r.supplierId })
+                        }
+                      >
+                        <span>
+                          <b>{s?.name || r.supplierId}</b>
+                          <small>
+                            {r.role === "primary" ? "首选 · 待核验" : "候选"}
+                          </small>
+                        </span>
+                        <ArrowRight size={14} />
+                      </button>
+                    );
+                  })
+                ) : (
+                  <p className="muted">暂无关联供应商。</p>
+                )}
+                <h3>关联客户 · {customers.length}</h3>
+                {customers.length ? (
+                  customers.map((r: any) => {
+                    const c = view.state.customers.find(
+                      (item: any) => item.id === r.customerId,
+                    );
+                    return (
+                      <button
+                        className="task-item"
+                        key={r.customerId}
+                        onClick={() =>
+                          actions.open({ type: "customer", id: r.customerId })
+                        }
+                      >
+                        <span>
+                          <b>{c?.name || r.customerId}</b>
+                          <small>{c?.stage || "阶段待补充"}</small>
+                        </span>
+                        <ArrowRight size={14} />
+                      </button>
+                    );
+                  })
+                ) : (
+                  <p className="muted">暂无关联客户。</p>
+                )}
+                <h3>关联订单 · {orders.length}</h3>
+                {orders.length ? (
+                  orders.map((o: any) => (
+                    <button
+                      className="task-item"
+                      key={o.id}
+                      onClick={() => actions.open({ type: "order", id: o.id })}
+                    >
+                      <span>
+                        <b>{o.id}</b>
+                        <small>{o.buyer || "客户待补充"}</small>
+                      </span>
+                      <ArrowRight size={14} />
+                    </button>
+                  ))
+                ) : (
+                  <p className="muted">暂无关联订单。</p>
+                )}
+              </>
+            );
+          })()}
+          <Button
+            variant="default"
+            onClick={() => {
+              try {
+                engine.invoke("selectProduct", x.id);
+                actions.notify("已切换当前产品");
+              } catch (error) {
+                actions.notify((error as Error).message);
+              }
+            }}
+          >
+            设为当前产品
+            <ArrowRight size={14} />
+          </Button>
+        </>
+      )}
       {selection.type === "customer" && (
         <>
           <Tabs
@@ -1488,18 +1961,46 @@ export function EntityDetails({
       )}
       {selection.type === "order" && (
         <>
-          <Tabs
-            items={[
-              ["overview", "概览"],
+          {(() => {
+            const next = (x.nodes || []).find((n: any) => !n.done);
+            const done = (x.nodes || []).filter((n: any) => n.done).length;
+            return (
+              <>
+                <div className="order-flow-top">
+                  <span className="tiny-label">
+                    订单流向 · {done}/{x.nodes?.length || 0} 完成
+                  </span>
+                  <ol className="order-timeline order-timeline-compact">
+                    {(x.nodes || []).map((n: any, i: number) => (
+                      <li key={i} className={n.done ? "done" : ""}>
+                        <b>{n.name}</b>
+                        <span>{n.done ? n.evidence || "已记录" : "待处理"}</span>
+                      </li>
+                    ))}
+                  </ol>
+                  <p className="inline-note">
+                    {next
+                      ? "下一待办：" +
+                        next.name +
+                        (next.evidence ? "" : "（缺凭证，需用户提供）")
+                      : "全部节点已完成；仍需保留凭证与来源。"}
+                  </p>
+                </div>
+                <Tabs
+                  items={[
+                    ["overview", "概览"],
               ["quote", "报价"],
               ["docs", "单证"],
               ["logistics", "物流"],
               ["risk", "风控"],
               ["activity", "活动"],
             ]}
-            value={tab}
-            onChange={setTab}
-          />
+                  value={tab}
+                  onChange={setTab}
+                />
+              </>
+            );
+          })()}
           <p>
             <b>客户：</b>
             {x.buyer}{" "}
@@ -1548,16 +2049,6 @@ export function EntityDetails({
             </>
           ) : (
             <>
-              <ol className="order-timeline">
-                {x.nodes.map((n: any, i: number) => (
-                  <li key={i} className={n.done ? "done" : ""}>
-                    <b>{n.name}</b>
-                    <span>
-                      {n.done ? n.evidence || "已记录" : "待前序 / 待凭证"}
-                    </span>
-                  </li>
-                ))}
-              </ol>
               {tab === "logistics" && (
                 <p className="data-notice">
                   人工节点与凭证记录；未接入承运商实时轨迹。

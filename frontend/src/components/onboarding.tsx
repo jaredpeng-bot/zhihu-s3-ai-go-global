@@ -178,9 +178,12 @@ export function Onboarding({
     setEvidenceAsked(false);
   }, [view.meta.id, step]);
   const candidate = view.state.pending?.profile || {},
+    required = ["budget", "time", "english", "supply", "risk"],
     missing = profileFields.filter(
       ([key]) =>
-        !view.onboarding.known.includes(key) && !Object.hasOwn(candidate, key),
+        required.includes(key) &&
+        !view.onboarding.known.includes(key) &&
+        !Object.hasOwn(candidate, key),
     );
   function act(name: string, ...args: unknown[]) {
     try {
@@ -679,45 +682,7 @@ export function Onboarding({
             <h2>按这个产品方向推进供应链与客户验证。</h2>
             <p>市场与品类已由你确认；供应商、价格和合规资料仍需逐项核验。</p>
           </div>
-          <section className="surface native-plan">
-            <div className="native-plan-heading">
-              <h3>
-                {view.markets.find((m) => m.id === view.state.marketId)?.name} /{" "}
-                {
-                  view.categories.find((c) => c.id === view.state.categoryId)
-                    ?.name
-                }
-              </h3>
-              <span className="tiny-label">当前项目方案</span>
-            </div>
-            <dl className="record-properties">
-              <div>
-                <dt>启动预算</dt>
-                <dd>
-                  {new Intl.NumberFormat("zh-CN").format(
-                    view.state.profile.budget,
-                  )}{" "}
-                  元（用户确认）
-                </dd>
-              </div>
-              <div>
-                <dt>时间投入</dt>
-                <dd>{profileFields[1][2]?.[view.state.profile.time]}</dd>
-              </div>
-              <div>
-                <dt>建议路径</dt>
-                <dd>先核验供应链与样品，再做小单验证</dd>
-              </div>
-              <div>
-                <dt>成本状态</dt>
-                <dd>现有测算含示例输入，未核价前不作为正式报价</dd>
-              </div>
-              <div>
-                <dt>下一步</dt>
-                <dd>比选供应商 → 询价 → 样品与核价</dd>
-              </div>
-            </dl>
-          </section>
+    
           <div className="onboarding-action">
             <button
               className="text-button"

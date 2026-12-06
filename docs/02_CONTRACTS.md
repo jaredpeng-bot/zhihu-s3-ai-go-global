@@ -1,6 +1,6 @@
 # 02 · 接口契约（2026-12-06 当前版）
 
-> 版本：2.3.0 · 取代 2026-11-29 的 12 接口版本（`/api/diagnose`、`/api/funnel`、`/api/agent/run` SSE 等已作废）。
+> 版本：2.4.0 · 取代 2026-11-29 的 12 接口版本（`/api/diagnose`、`/api/funnel`、`/api/agent/run` SSE 等已作废）。
 > 任何字段变更先改本文件，A 批准后版本号 +0.1，并运行 `python scripts/export_openapi.py`。
 > 前端只依赖本文件；B/C 不得自行加字段。
 
@@ -63,6 +63,8 @@
 | 字段 | 取值 |
 |---|---|
 | `profile.budget` | 正整数（元）或 `null`（未知，不得用 0 或示例值填充） |
+| `profile.monthlyBudget` | 正整数（元/月）或 `null`；后续每月可投入，不参与评分 |
+| `profile.cashReserve` | 正整数（元）或 `null`；可动用流动资金/储备，不参与评分 |
 | `profile.time` | `full` / `part` / `weekend` |
 | `profile.english` | `ok` / `need_translate` |
 | `profile.supply` | `none` / `1688` / `factory` |
@@ -182,6 +184,8 @@
 - 迁移只在起步已确认市场与品类时执行：生成一条 `source=从原确认方向导入` 的产品并设为 `currentProductId`；把真实（非示例）供应商/客户以 `source=迁移关联` 挂到该产品；`uiV2.productsMigrated=true`。否则产品列表为空，不拿默认值造产品。重复执行不得增殖产品/关系。
 - 示例（`sample`）记录不进入产品关系，也不进真实统计。
 - 旧对话线程保留原 id 可读；新线程带 `productId`；旧线程不强制归属某个产品。
+- `uiV2.acquisitionTasks[]`：获客动作清单 `{id,productId,title,done,sourceActionId,createdAt}`，每产品最多 100 项。
+- `uiV2.appliedActions[]`：已确认动作 ID，最近 100 条，用于重复确认去重。
 - `workspace.version` 仍为 2；业务实体只经 `/api/projects/*` 保存，不进 `/api/chat`。
 
 旧档迁移样例（只有客户/订单，没有产品字段）：
@@ -245,7 +249,7 @@
 }
 ```
 
-- `role`：`planner | boss | sales | ops`。
+- `role`：`planner | boss | sales | ops | legal | finance | support`。
 - `state` 是裁剪后的快照，不是整份 localStorage；前端最多带 10–12 条历史摘要。
 - 前端超时 10 秒；失败切模板，不白屏（与第 9 节一致）。
 
@@ -315,6 +319,7 @@
 | `sales` | `propose_action` | 否，一律丢弃 |
 | `ops` | `propose_action` | 否 |
 | `boss` | `propose_action` | 否 |
+| `legal` / `finance` / `support` | `propose_action` | 否；只读检索项目记忆，可打开来源 |
 
 越权调用返回 `ok=false` 回喂模型，不 500；非规划师的 `state_patch` 即使出现也不合并。`step` 与 `finish_step` 因此只由规划师产生。
 
@@ -330,13 +335,38 @@
 | `startQuote` | sales | 否 | target 必须是客户 |
 | `focusCopilot` | 全部 | 否 | 无 target |
 | `previewPatch` | planner | 是 | `payload` 键 ⊆ state_patch 白名单；数字必须可溯源 |
-| `createOrderDraft` | sales | 是 | `payload` 必须有 `productId` + `customerId`；数字可溯源；日期只收 `YYYY-MM-DD` 且年月日都能在原话/资料里找到；缺的字段为 `null`，不补 0/不猜 |
+| `createCustomer` / `updateCustomer` | sales | 是 | 新建需 `name`；更新需 `customerId` + 变更字段；阶段取已有枚举 |
+| `createSupplier` / `updateSupplier` | sales | 是 | 新建需 `name`；更新需 `supplierId` + 变更字段 |
+| `createOrderDraft` / `updateOrderDraft` | sales | 是 | `createOrderDraft` 必须有 `productId` + `customerId`；更新需草稿 ID；数字可溯源；日期只收 `YYYY-MM-DD` 且年月日都能在原话/资料里找到；缺的字段为 `null` |
+| `advanceOrderNode` | sales | 是 | 订单 ID + 节点名 + 依据；付款/发货节点必须有用户凭证 |
+| `addChecklistItem` | ops | 否（点击即采纳） | `productId` + 标题 1–120 字；写入 `uiV2.acquisitionTasks` |
+| `copyDraft` | ops | 否 | `text` 1–2000 字；只复制，不写入 |
 
 - 每次响应最多 3 条；`id` 由服务端生成；`contextVersion` 原样回显请求里的 `facts.context.contextVersion`。
 - `previewPatch` / `createOrderDraft` 的 `requiresConfirm` 恒为 `true`，客户端不得自行改成自动执行。
 - 服务端只能校验形状，**归属校验在客户端**：实体必须属于当前项目且不是示例；上下文切换后 `contextVersion` 不匹配的旧动作一律丢弃；同一 `id` 重复确认只写一次。
 - `createOrderDraft` 的 `payload` 字段：`productId`、`customerId`（必填），`supplierId`、`quantity`、`currency`、`unitPrice`、`deliveryDate`、`orderDate`、`terms`（可空）。草稿保存不等于通过报价审批；MOQ、毛利、成本来源和事实锁仍然生效。
 - 动作由工具 `propose_action` 产生（模型菜单第 5 个工具）；未知类型、越权类型、无来源数字或日期会被拒绝并写入 `warnings`，不会静默执行。
+
+### `facts.memoryExcerpts`（V3.3 新增，只读）
+
+法务/财务/客服在回答前，由前端检索当前项目记忆并附上摘录：
+
+```json
+{
+  "memoryExcerpts": [
+    {
+      "id": "order:o-1",
+      "sourceType": "order | dialogue | room | log | customer | supplier | fact | constraint | idea",
+      "sourceId": "o-1",
+      "at": "2026-12-06T18:00:00+08:00",
+      "snippet": "订单 o-1 客户 PawCraft 条款 T/T 30% 定金…"
+    }
+  ]
+}
+```
+
+约束：最多 8 条，每条 `snippet` ≤200 字，合计 ≤1500 字；只来自当前项目；后端只读、不落库、不建第二套记忆；回答必须引用 `sourceType/sourceId`，未知 ID 不得当成事实。缺省为空。
 
 ### step 与 finish_step（V3 口径）
 
@@ -653,6 +683,7 @@ https://openapi.zhihu.com/authorize?redirect_uri={urlencode(REDIRECT_URI)}&app_i
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
+| 2.4.0 | 2026-12-07 | V3.3：新增 `monthlyBudget/cashReserve`；动作扩展客户/供应商/订单编辑与获客清单；角色新增 legal/finance/support；`facts.memoryExcerpts`；`uiV2.acquisitionTasks/appliedActions` |
 | 2.3.0 | 2026-12-06 | 产品链：`uiV2.products/productSuppliers/productCustomers`、`uiV2.currentProductId/productsMigrated`、订单 `productId`；`facts.selectionExplanation`；`ChatResponse.actions` 与 `mode_reason`；角色工具/写入权限表；`facts.context` 增加 `productId/contextVersion` |
 | 2.2.1 | 2026-12-06 | V3 口径：step 固定 1–4、`finish_step` 定义为“完成第几步”；修正正文 6 秒残留为 10 秒；批准 `facts.context` 摘要字段；订单阶段不复用 step |
 | 2.2.0 | 2026-12-06 | health 增加 `llm_configured`；前端 10s / 后端单次 8s / 循环 10s；错误语义明确；React 成为正式前端（产物仍是 `prototype/index_v5.html`） |

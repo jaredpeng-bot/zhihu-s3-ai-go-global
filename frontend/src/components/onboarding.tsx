@@ -30,8 +30,8 @@ export function ProfileTable({
   function commit(key: ProfileKey) {
     const field = profileFields.find((f) => f[0] === key)!;
     const result = field[2] ? value : Number(value);
-    if (key === "budget" && (!Number.isFinite(result) || Number(result) <= 0)) {
-      notify("请输入大于 0 的启动预算");
+    if (key === "budget" && (!Number.isInteger(result) || Number(result) <= 0)) {
+      notify("请输入大于 0 的整数启动预算（元）");
       return;
     }
     engine.invoke("proposeProfile", { [key]: result });

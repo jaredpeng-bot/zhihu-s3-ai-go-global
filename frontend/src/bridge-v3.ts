@@ -68,6 +68,15 @@ function profileCommit(profile) {
   rerender();
 }
 Object.assign(methods, {
+  saveEstimate(values){
+    const number=value=>value===''||value==null?null:Number(value);
+    const cost={},quote={};
+    for(const key of ['purchase','domestic','freight','cert']){const value=number(values[key]);if(value!==null&&(!Number.isFinite(value)||value<0))throw Error('测算成本必须为非负数，未知请留空');cost[key]=value;}
+    for(const key of ['qty','fx','margin']){const value=number(values[key]);if(value!==null&&(!Number.isFinite(value)||value<=0||key==='margin'&&(value<.05||value>.85)))throw Error('测算参数无效');quote[key]=value;}
+    cost.fx=quote.fx;
+    state.uiV2.estimate={cost,quote,source:String(values.source||'用户输入，未外部核验').slice(0,500),result:clean(calcQuote(cost,quote.qty,quote.margin,quote.fx))};
+    rerender();
+  },
   refreshView() {
     update();
   },
@@ -389,6 +398,7 @@ Object.assign(methods, {
     entity("customer", id);
     const c = state.customers.find((x) => x.id === id);
     if (c.sample) throw Error("示例只读");
+    if(patch.stage && !['new','qualified','contacted','negotiating','won','archived'].includes(patch.stage))throw Error('无效客户阶段');
     for (const k of [
       "stage",
       "note",
@@ -398,6 +408,7 @@ Object.assign(methods, {
       "followUpDate",
     ])
       if (typeof patch[k] === "string") c[k] = patch[k].slice(0, 2000);
+    record('你（拍板）','更新客户：'+c.name,'客户');
     rerender();
   },
   clearChat(role, context) {
@@ -432,7 +443,7 @@ Object.assign(methods, {
         .filter((k) => state.profile[k] != null)
         .map((k) => [k, state.profile[k]]),
     );
-    const summary = selected
+    const summaryFields = selected
       ? Object.fromEntries(
           [
             "name",
@@ -453,16 +464,13 @@ Object.assign(methods, {
     const ctx = {
       entityType: type,
       entityId: id || null,
-      summary,
+      summary: Object.entries(summaryFields).map(([key,value])=>key+': '+String(value)).join(' · ').slice(0,300),
       provenance: selected
         ? selected.sample
           ? "示例"
           : "用户录入，未经外部核验"
         : "用户确认的个人约束",
-      relatedIds: {
-        customerId: type === "order" ? selected.customerId : undefined,
-        supplierId: type === "order" ? selected.supplierId : undefined,
-      },
+      relatedIds: type==='order'?[selected.customerId,selected.supplierId].filter(value=>value&&[...state.customers,...state.suppliers].some(x=>x.id===value)):[],
     };
     const facts = {
       profileSummary: JSON.stringify(profile),

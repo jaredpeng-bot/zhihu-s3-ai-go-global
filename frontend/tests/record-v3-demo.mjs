@@ -1,15 +1,17 @@
 // A labelled replay of captured V3 screens, not a live-model or real-trade claim.
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, writeFile, readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { browser, pause } from "./browser-support.mjs";
 const output =
   process.env.DEMO_OUTPUT ||
   fileURLToPath(new URL("../../docs/demo/v3/", import.meta.url));
-const base = process.env.BASE_URL || "http://127.0.0.1:8771";
+const base = process.env.BASE_URL || process.env.TEST_BASE_URL || "http://127.0.0.1:8771";
 await mkdir(output, { recursive: true });
 const b = await browser();
 const frames = [];
+const frontendHash=createHash('sha256').update(await readFile(new URL('../../prototype/index_v5.html',import.meta.url))).digest('hex');
 const bridge =
   'document.getElementById("trade-engine").contentWindow.TradeBridge';
 try {
@@ -206,6 +208,7 @@ try {
         ...metadata,
         decodedFrames: [1, 45, 85],
         kind: "labelled offline screen replay",
+        frontendHash,
         scenes: frames.map((f, i) => ({
           from: i * 10,
           to: (i + 1) * 10,

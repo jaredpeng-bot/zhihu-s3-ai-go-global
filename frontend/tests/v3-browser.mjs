@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { browser, pause } from "./browser-support.mjs";
-const BASE = process.env.BASE_URL || "http://127.0.0.1:8771";
+const BASE =
+  process.env.BASE_URL || process.env.TEST_BASE_URL || "http://127.0.0.1:8771";
 const out = new URL("../../docs/demo/v3/", import.meta.url);
 await mkdir(out, { recursive: true });
 const b = await browser();
@@ -101,7 +102,7 @@ try {
     s.state.profile.budget === null &&
       s.state.marketId === null &&
       s.state.categoryId === null &&
-      s.quote.suggestPrice === null,
+      s.quote.suggestPrice === null && s.markets.every(m=>m.score===null),
     "unknown values do not become default facts or prices",
   );
   check(
@@ -337,7 +338,35 @@ try {
         .messages.some((m) => m.text === "SUPPLIER_THREAD"),
     "same-role entity histories do not mix",
   );
+  await p.evaluate(
+    `(()=>{const w=document.getElementById('trade-engine').contentWindow;w.contextBase=w.fetch;w.fetch=(url,options)=>{if(String(url).includes('/api/chat'))w.contextPayload=JSON.parse(options.body);return w.contextBase(url,options)}})()`,
+  );
+  await invoke("setContext", "order", order);
+  await invoke("chat", "sales", "核对当前订单摘要", {
+    type: "order",
+    id: order,
+  });
+  check(
+    await p.evaluate(
+      `(()=>{const body=document.getElementById('trade-engine').contentWindow.contextPayload;return body.facts.context.entityType==='order'&&typeof body.facts.context.summary==='string'&&body.facts.context.summary.length<=300&&Array.isArray(body.facts.context.relatedIds)&&body.facts.context.relatedIds.length===2&&!Object.hasOwn(body.state,'workspace')})()`,
+    ),
+    "approved context is a short string plus project-local related IDs, without workspace",
+  );
+  await p.evaluate(
+    `document.getElementById('trade-engine').contentWindow.fetch=document.getElementById('trade-engine').contentWindow.contextBase`,
+  );
   const before = s.state.orders[0].quote.price;
+  const workingQuote = JSON.stringify(s.state.quote);
+  await button('市场与选品');await button('成本测算');
+  for(const [label,value]of [['测算采购单价（元/件）','20'],['测算国内费用（元/件）','2'],['测算物流费用（元/件）','3'],['测算合规分摊（元/件）','1'],['测算数量','200'],['测算汇率 CNY/USD','7.1'],['测算目标毛利率（小数）','0.3'],['测算输入来源','独立测算验收示例']])await input(label,value);
+  await button('保存并测算');
+  const estimateState = await snap();
+  check(
+    estimateState.state.uiV2.estimate.result.suggestPrice > 0 &&
+      JSON.stringify(estimateState.state.quote) === workingQuote,
+    "independent market cost estimate reuses the formula without changing customer quote state",
+  );
+  await shot('market-cost-estimate.png');
   await invoke("proposeProfile", { budget: 60000 });
   await invoke("confirmProfile", { budget: 60000 });
   check(

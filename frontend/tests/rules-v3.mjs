@@ -63,3 +63,9 @@ assert.ok(r.notifications(s).some((n) => n.type === "order"));
 console.log(
   "V3 pure rules passed: unknown facts, null costs, idempotent migration, role/entity/project isolation, notification read vs complete",
 );
+const legacy = structuredClone(s);
+legacy.profile.time = "part-time";
+legacy.memory.known = ["time"];
+r.migrate(legacy);
+assert.equal(legacy.profile.time, null);
+assert.ok(!legacy.memory.known.includes("time"));

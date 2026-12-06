@@ -1,6 +1,6 @@
 # 知海 React V3 · B 交付说明
 
-基线为 `develop bd5dc46` 加 A 已推送的语义提交 `317187f`。源码在 `frontend/`，构建后仍由 FastAPI 提供 `prototype/index_v5.html`；不要手改产物。本轮只做本地验收，不部署，不合并 main/test。
+基线已合入最新 `develop 3cbe9ec`，包含 A 的四步语义、上下文字段、数字来源防护和 CI 更新。源码在 `frontend/`，构建后仍由 FastAPI 提供 `prototype/index_v5.html`；不要手改产物。本轮只做本地验收，不部署，不合并 main/test。
 
 ## 本轮功能
 
@@ -9,7 +9,7 @@
 | B02 | `workspaces-v3.tsx` 的统一客户/供应商/订单详情与报价草稿；`bridge-v3.ts` 的 `openEntity / startQuote / saveQuoteDraft / approveDraft`。草稿允许资料不齐，批准沿用原核验、MOQ、毛利和询盘规则。 |
 | B03 | `workspace-rules.ts` 幂等迁移未知值；空预算/市场/品类及成本不参与确认与报价；旧未确认值留作恢复参考。真实项目空态，客户示例只读，不创建示例项目，不导入整套样例，不新增项目切换器。 |
 | B04 | 与规划师对话：展开、切 planner、聚焦；`agentChat` 10 秒；401/403/422/429 保留错误，不执行本地档案抽取。 |
-| B05 | 七项主导航：概览、客户与发现、供应商与发现、订单追踪、市场与选品、数据分析、个人档案；询盘/触达及物流归入子模块或订单详情。原复杂表单继续复用。 |
+| B05 | 七项主导航：概览、客户与发现、供应商与发现、订单追踪、市场与选品、数据分析、个人档案；询盘/触达及物流归入子模块或订单详情。市场页提供不要求客户的独立成本测算，复用原公式且不改现有报价；原复杂表单继续复用。 |
 | B06 | 四角色可主动切换；项目/对象类型/对象ID/角色隔离线程；仅裁剪摘要传 `facts.context`。历史滚动锚点、“有新回复”和确定性总管提醒；已读不代表完成。 |
 | B07 | 首次轻量身份问题可跳过，旧 guideMask 关闭；设置可继续起步；step 1–4 与 A 口径一致；同输入生成方案幂等，档案修改使新方案待复核，历史订单价格保持。 |
 | B08 | `tests/` 中的完整主链、表格、异常/恢复和录屏脚本；新版回放明确标离线、示例和回放。 |
@@ -49,7 +49,7 @@ npm run test:store
 
 浏览器测试使用 Node 22 的原生 WebSocket 与本机 Chrome，不增加依赖。可用 `BASE_URL` 改服务地址、`CHROME_PATH` 改 Chrome 路径、`TEST_TMP_DIR` 改临时目录。默认临时配置位于已忽略的 `frontend/.browser-tmp/`，结束时清理，不接触个人浏览器登录资料。
 
-`test:browser` 为业务主链＋表格交互；`test:store` 为纯规则＋绑定/恢复/错误态。证据输出在 `docs/demo/v3/`。这套浏览器检查不能直接在 Node20 的 CI 构建任务中声称执行过；A 可另加 Node22＋Chrome 的交互验收任务。
+`test:browser` 为业务主链＋表格交互；`test:store` 为纯规则＋绑定/恢复/错误态。证据输出在 `docs/demo/v3/`。A 已增加 Node22＋Chrome 的 ui-smoke job；原脚本仍使用旧菜单选择器。已提供 B 所属的 tests/smoke-v3.mjs 及 tests/A-smoke-ui.patch，供 A 审查后更新 scripts/smoke_ui.mjs；本轮不直接修改 A 的脚本。完整回归可另行纳入流水线。
 
 在 `backend/` 执行 `python -m pytest -q`。源码与生成 HTML 一起提交后，在干净检出再 `npm run build`，`git diff --exit-code -- prototype/index_v5.html` 应为空。
 
@@ -66,6 +66,6 @@ node frontend/tests/record-v3-demo.mjs
 
 ## 给 A / C 的交接
 
-- A：本分支依赖 `317187f`，先合语义提交，再审 B 差异；本轮 B 没有改 `backend/app/agent/*`、契约、CI 或 C 的后端文件。保留四步和 `facts.context` 口径，按同一 SHA 验收源码、产物与材料。
+- A：本分支已合入 `3cbe9ec`，请审查 B 差异并套用上述 UI smoke 适配补丁；本轮 B 没有改 `backend/app/agent/*`、契约、CI 或 C 的后端文件。保留四步和 `facts.context` 口径，按同一 SHA 验收源码、产物与材料。
 - C：使用6条历史、6条日志、4条想法和订单的夹具，继续真实 OAuth 内容保持与再次登录恢复；确认新线程/草稿/关联字段均保存。真实凭据不交给前端、不写日志。部署仍等待队长放行。
 - 回退：回退本轮 B 提交及对应生成 HTML；不清库、不删工作区、不反向迁移未知字段。既有未确认值与冲突草稿仅供人工核对恢复。

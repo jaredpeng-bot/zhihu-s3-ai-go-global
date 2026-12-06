@@ -23,7 +23,7 @@ try {
   });
   const p = await b.page();
   await p.send("Page.navigate", {
-    url: process.env.BASE_URL || "http://127.0.0.1:8771",
+    url: process.env.BASE_URL || process.env.TEST_BASE_URL || "http://127.0.0.1:8771",
   });
   const ready = async () => {
     for (let i = 0; i < 120; i++) {

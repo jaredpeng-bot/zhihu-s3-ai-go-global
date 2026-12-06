@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { browser, pause } from "./browser-support.mjs";
-const BASE = process.env.BASE_URL || "http://127.0.0.1:8771";
+const BASE =
+  process.env.BASE_URL || process.env.TEST_BASE_URL || "http://127.0.0.1:8771";
 const out = new URL("../../docs/demo/v3/", import.meta.url);
 await mkdir(out, { recursive: true });
 const b = await browser(),
@@ -24,9 +25,34 @@ try {
       );
   });
   const p = await b.page();
-  const writes=[];
-  b.cdp.on(event=>{if(event.method==='Network.requestWillBeSent'&&event.sessionId===p.session){const r=event.params.request;if(r.method==='PUT'||r.method==='POST'){let data={};try{data=JSON.parse(r.postData||'{}')}catch{}writes.push({method:r.method,route:new URL(r.url).pathname.replace(/projects\/[^/]+$/,'projects/:id'),action:data.action,base:data.base_version,messages:data.state?.workspace?.memory?.dialogue_history?.length,logs:data.state?.workspace?.logs?.length,orders:data.state?.workspace?.orders?.length});}}});
-  await p.send('Network.enable');
+  const writes = [];
+  b.cdp.on((event) => {
+    if (
+      event.method === "Network.requestWillBeSent" &&
+      event.sessionId === p.session
+    ) {
+      const r = event.params.request;
+      if (r.method === "PUT" || r.method === "POST") {
+        let data = {};
+        try {
+          data = JSON.parse(r.postData || "{}");
+        } catch {}
+        writes.push({
+          method: r.method,
+          route: new URL(r.url).pathname.replace(
+            /projects\/[^/]+$/,
+            "projects/:id",
+          ),
+          action: data.action,
+          base: data.base_version,
+          messages: data.state?.workspace?.memory?.dialogue_history?.length,
+          logs: data.state?.workspace?.logs?.length,
+          orders: data.state?.workspace?.orders?.length,
+        });
+      }
+    }
+  });
+  await p.send("Network.enable");
   await p.send("Page.navigate", { url: BASE });
   async function ready(page = p) {
     for (let i = 0; i < 150; i++) {
@@ -49,13 +75,23 @@ try {
     );
   const snapshot = () => p.evaluate(`${bridge}.snapshot()`);
   await invoke("entryAnswer", "experienced");
-  await invoke('save');
-  await p.evaluate(`${w}.saveBase=${w}.fetch;${w}.delayFirstSave=true;${w}.fetch=async(url,options)=>{if(options?.method==='PUT'&&${w}.delayFirstSave){${w}.delayFirstSave=false;await new Promise(r=>setTimeout(r,350));}return ${w}.saveBase(url,options)}`);
-  await invoke('proposeProfile',{budget:10000});
-  await p.evaluate(`window.manualSave=${bridge}.invoke('save');void 0`);await pause(100);
-  await invoke('proposeProfile',{budget:20000});await p.evaluate('window.manualSave');
-  check(await p.evaluate(`fetch('/api/projects/current').then(r=>r.json()).then(p=>p.state.workspace.pending.profile.budget===20000)`),'manual save settles edits made during an earlier in-flight PUT');
-  await p.evaluate(`${w}.fetch=${w}.saveBase`);await invoke('dismissChoices');
+  await invoke("save");
+  await p.evaluate(
+    `${w}.saveBase=${w}.fetch;${w}.delayFirstSave=true;${w}.fetch=async(url,options)=>{if(options?.method==='PUT'&&${w}.delayFirstSave){${w}.delayFirstSave=false;await new Promise(r=>setTimeout(r,350));}return ${w}.saveBase(url,options)}`,
+  );
+  await invoke("proposeProfile", { budget: 10000 });
+  await p.evaluate(`window.manualSave=${bridge}.invoke('save');void 0`);
+  await pause(100);
+  await invoke("proposeProfile", { budget: 20000 });
+  await p.evaluate("window.manualSave");
+  check(
+    await p.evaluate(
+      `fetch('/api/projects/current').then(r=>r.json()).then(p=>p.state.workspace.pending.profile.budget===20000)`,
+    ),
+    "manual save settles edits made during an earlier in-flight PUT",
+  );
+  await p.evaluate(`${w}.fetch=${w}.saveBase`);
+  await invoke("dismissChoices");
   // Explicit synthetic fixtures; never touch real browser sessions or projects.
   await p.evaluate(
     `${w}.eval(${JSON.stringify(`state.memory.dialogue_history=Array.from({length:6},(_,i)=>({actor:i%2?'planner':'user',text:'OAuth history '+i}));state.logs=Array.from({length:6},(_,i)=>({actor:'测试用户',action:'OAuth log '+i,time:'10:00',date:'2026-12-06'}));state.orders=[sampleOrder(state)];state.ideas={raw:['想法1','想法2','想法3','想法4'].join(String.fromCharCode(10)),tags:[]};rerender();`)})`,
@@ -96,15 +132,22 @@ try {
   const after = await p.evaluate(
     `fetch('/api/projects/current').then(r=>r.json())`,
   );
-  function changedPaths(a,b,path='state'){
-    if(a===b)return [];
-    if(a&&b&&typeof a==='object'&&typeof b==='object')return [...new Set([...Object.keys(a),...Object.keys(b)])].flatMap(k=>changedPaths(a[k],b[k],path+'.'+k));
+  function changedPaths(a, b, path = "state") {
+    if (a === b) return [];
+    if (a && b && typeof a === "object" && typeof b === "object")
+      return [...new Set([...Object.keys(a), ...Object.keys(b)])].flatMap((k) =>
+        changedPaths(a[k], b[k], path + "." + k),
+      );
     return [path];
   }
-  const differences=changedPaths(original.state,after.state);
-  if(differences.length){console.log('Changed fixture paths: '+JSON.stringify(differences));console.log('Fixture write trace: '+JSON.stringify(writes));console.log('Mock PUT count: '+await p.evaluate('window.puts'));}
+  const differences = changedPaths(original.state, after.state);
+  if (differences.length) {
+    console.log("Changed fixture paths: " + JSON.stringify(differences));
+    console.log("Fixture write trace: " + JSON.stringify(writes));
+    console.log("Mock PUT count: " + (await p.evaluate("window.puts")));
+  }
   check(
-    differences.length===0,
+    differences.length === 0,
     "identity-only mock binding leaves complete server state unchanged",
   );
   check(

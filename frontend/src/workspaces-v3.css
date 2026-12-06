@@ -444,3 +444,4 @@
 .task-surface .notification-list .task-item > .tiny-label {
   flex: 0 0 auto;
 }
+.customer-form label{display:grid;gap:8px;font-size:12px;color:#475467}.customer-form input:not([type="checkbox"]),.customer-form select,.customer-form textarea{display:block;width:100%;min-height:36px;padding:8px 10px;border:1px solid #d0d5dd;border-radius:6px;background:#fff;color:#101828;font-size:13px;line-height:1.5}.customer-form textarea{min-height:80px;resize:vertical}.customer-form input:focus-visible,.customer-form select:focus-visible,.customer-form textarea:focus-visible{outline:2px solid #b5c5ff;outline-offset:1px;border-color:#3458d4}.task-surface .customer-form{padding:18px 0 0}.customer-form .check-label{display:flex;align-items:center}.customer-form .check-label input{display:inline-block;width:14px;min-height:14px;height:14px;padding:0}

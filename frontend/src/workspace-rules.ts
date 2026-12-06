@@ -2,9 +2,20 @@
 // compatibility engine; React never owns a second persistent business state.
 export function workspaceRules() {
   const keys = ["budget", "time", "english", "supply", "risk"];
+  function validProfile(key: string, value: any) {
+    if (key === "budget")
+      return Number.isInteger(value) && value > 0 && value <= 10000000;
+    const enums: Record<string, string[]> = {
+      time: ["full", "part", "weekend"],
+      english: ["ok", "need_translate"],
+      supply: ["none", "1688", "factory"],
+      risk: ["low", "mid", "high"],
+    };
+    return enums[key]?.includes(value) || false;
+  }
   function profileReady(s: any) {
     return keys.every(
-      (k) => s.memory?.known?.includes(k) && s.profile[k] != null,
+      (k) => s.memory?.known?.includes(k) && validProfile(k, s.profile[k]),
     );
   }
   function threadKey(
@@ -62,11 +73,19 @@ export function workspaceRules() {
     s.memory ||= {};
     s.memory.known ||= [];
     s.memory.dialogue_history ||= [];
-    const onboarding=s.uiV2.onboarding ||= {};
-    if(onboarding.entryAnswered===undefined)onboarding.entryAnswered=!!s.uiV2.entry?.answered;
-    if(onboarding.experience===undefined&&s.uiV2.entry?.experience)onboarding.experience=s.uiV2.entry.experience;
-    if(onboarding.completedAt===undefined&&s.uiV2.entry?.completedAt)onboarding.completedAt=s.uiV2.entry.completedAt;
-    if(onboarding.status===undefined)onboarding.status=onboarding.completedAt?'completed':onboarding.entryAnswered?'in_progress':'not_started';
+    const onboarding = (s.uiV2.onboarding ||= {});
+    if (onboarding.entryAnswered === undefined)
+      onboarding.entryAnswered = !!s.uiV2.entry?.answered;
+    if (onboarding.experience === undefined && s.uiV2.entry?.experience)
+      onboarding.experience = s.uiV2.entry.experience;
+    if (onboarding.completedAt === undefined && s.uiV2.entry?.completedAt)
+      onboarding.completedAt = s.uiV2.entry.completedAt;
+    if (onboarding.status === undefined)
+      onboarding.status = onboarding.completedAt
+        ? "completed"
+        : onboarding.entryAnswered
+          ? "in_progress"
+          : "not_started";
     if (!s.uiV2.unknownV3) {
       // Retain original data for manual recovery; never infer user confirmation
       // from an old demo default or from an unverified fact label.
@@ -109,6 +128,14 @@ export function workspaceRules() {
       }
       s.uiV2.unknownV3 = true;
     }
+    keys.forEach((key) => {
+      if (s.memory.known.includes(key) && !validProfile(key, s.profile[key])) {
+        s.uiV2.legacyUnconfirmed ||= { profile: {} };
+        s.uiV2.legacyUnconfirmed.profile[key] = s.profile[key];
+        s.profile[key] = null;
+        s.memory.known = s.memory.known.filter((k: string) => k !== key);
+      }
+    });
     s.onboardStep = Math.min(
       4,
       Math.max(1, s.uiV2.onboarding?.step || s.onboardStep || 1),

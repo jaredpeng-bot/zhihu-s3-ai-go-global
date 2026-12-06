@@ -269,7 +269,8 @@ export default function App() {
     notify,
     go: navigate,
   };
-  const firstEntry = !!view?.ready && !view.state.uiV2?.onboarding?.entryAnswered;
+  const firstEntry =
+    !!view?.ready && !view.state.uiV2?.onboarding?.entryAnswered;
   useEffect(() => {
     const refresh = () => engine?.invoke("refreshView");
     const interval = setInterval(refresh, 60000);

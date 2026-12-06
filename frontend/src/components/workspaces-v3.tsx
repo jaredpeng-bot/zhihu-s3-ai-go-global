@@ -687,15 +687,7 @@ export function MarketsV3({
         }}
       />
       {tab === "cost" ? (
-        <section className="surface task-surface">
-          <h2>基于实际输入测算。</h2>
-          <p>
-            没有来源的成本、数量或汇率保持未知。报价草稿允许逐项填写并核对公式，不自动取示例报价。
-          </p>
-          <Button variant="default" onClick={() => actions.go("orders")}>
-            前往报价与测算
-          </Button>
-        </section>
+        <CostEstimate view={view} engine={engine} notify={actions.notify} />
       ) : (
         <Onboarding
           view={view}
@@ -709,6 +701,117 @@ export function MarketsV3({
   );
 }
 
+function CostEstimate({
+  view,
+  engine,
+  notify,
+}: {
+  view: ProjectView;
+  engine: TradeEngine;
+  notify: (s: string) => void;
+}) {
+  const saved = view.state.uiV2?.estimate;
+  const [form, setForm] = useState<Record<string, string>>(() =>
+      Object.fromEntries(
+        [
+          "purchase",
+          "domestic",
+          "freight",
+          "cert",
+          "qty",
+          "fx",
+          "margin",
+          "source",
+        ].map((key) => [
+          key,
+          String(
+            key === "source"
+              ? saved?.source || ""
+              : (saved?.cost?.[key] ?? saved?.quote?.[key] ?? ""),
+          ),
+        ]),
+      ),
+    ),
+    [changed, setChanged] = useState(false);
+  return (
+    <section className="surface task-surface">
+      <h2>基于实际输入测算。</h2>
+      <p>
+        独立测算不要求先有客户，也不会改写现有报价或历史订单。未知费用请留空，确为零时请说明来源。
+      </p>
+      <form
+        className="customer-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          try {
+            engine.invoke("saveEstimate", form);
+            setChanged(false);
+            notify("测算已保存，不影响客户报价");
+          } catch (error) {
+            notify((error as Error).message);
+          }
+        }}
+      >
+        <div className="form-grid">
+          {[
+            ["purchase", "采购单价（元/件）"],
+            ["domestic", "国内费用（元/件）"],
+            ["freight", "物流费用（元/件）"],
+            ["cert", "合规分摊（元/件）"],
+            ["qty", "数量"],
+            ["fx", "汇率 CNY/USD"],
+            ["margin", "目标毛利率（小数）"],
+          ].map(([key, label]) => (
+            <label key={key}>
+              {label}
+              <input
+                aria-label={"测算" + label}
+                type="number"
+                step="any"
+                min="0"
+                value={form[key]}
+                placeholder="未知请留空"
+                onChange={(e) => {
+                  setForm({ ...form, [key]: e.target.value });
+                  setChanged(true);
+                }}
+              />
+            </label>
+          ))}
+        </div>
+        <label>
+          输入来源
+          <textarea
+            aria-label="测算输入来源"
+            value={form.source}
+            onChange={(e) => {
+              setForm({ ...form, source: e.target.value });
+              setChanged(true);
+            }}
+          />
+        </label>
+        <Button type="submit" variant="default">
+          保存并测算
+        </Button>
+        {!changed &&
+          saved &&
+          (saved.result.suggestPrice != null ? (
+            <div className="formula-result">
+              <b>试算参考：{formatMoney(saved.result.suggestPrice)} / 件</b>
+              <p>
+                单件成本 ÷ [汇率 × (1 − 目标毛利率)]；来源：{saved.source}
+                。输入未外部核验，不能当作正式报价。
+              </p>
+            </div>
+          ) : (
+            <p className="data-notice">
+              参数未齐，尚不能计算；未知值没有作为0参与计算。
+            </p>
+          ))}
+      </form>
+    </section>
+  );
+}
 export function QuoteComposer({
   id,
   view,
@@ -1011,7 +1114,7 @@ export function EntityDetails({
                     <ArrowRight size={14} />
                   </button>
                 ))}
-              {view.state.logs.slice(0, 8).map((l: any, i: number) => (
+              {view.state.logs.filter((l:any)=>l.entityId===x.id||String(l.action||'').includes(x.name)).slice(0, 8).map((l: any, i: number) => (
                 <p className="activity-item" key={i}>
                   {l.time} · {l.action}
                 </p>

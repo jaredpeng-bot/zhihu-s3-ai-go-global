@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-07T00:00:23+08:00",
+  "mode": "isolated_local_app_sqlite",
+  "knowledgeSha256": "fc494e7912e126e8dfb4bdbac54ebb09a7a854a102130cc9263335188b538e27",
+  "knowledgeRows": 145,
+  "backupSha256": "c81e6c3226c6a2b705514ae34202e3add2b1f9e09ba1ff02fd849ed1e175b40e",
+  "preRestoreBackupSha256": "0405530a1f8b9773149c11a9ceffb210f9a3e006545284a69dc668c4afbb0199",
+  "checks": [
+    {
+      "name": "应用启动与健康",
+      "passed": true,
+      "detail": "ok=true, db=ok, knowledge_items=145, llm=offline"
+    },
+    {
+      "name": "知识命中与零命中",
+      "passed": true,
+      "detail": "DE × pet-leash items=3；VN × pet-leash items=[]"
+    },
+    {
+      "name": "项目保存",
+      "passed": true,
+      "detail": "脱敏对话、日志、想法、订单和 uiV2 元数据保存；version=2"
+    },
+    {
+      "name": "409 最新状态",
+      "passed": true,
+      "detail": "过期 base_version 未写入；latest 完整且 version=2"
+    },
+    {
+      "name": "一致性备份",
+      "passed": true,
+      "detail": "SQLite backup API；integrity_check=ok"
+    },
+    {
+      "name": "应用重开持久化",
+      "passed": true,
+      "detail": "关闭并重开应用后完整 state 相等；version=2"
+    },
+    {
+      "name": "停止后的恢复",
+      "passed": true,
+      "detail": "恢复前已再备份当前库；恢复库 integrity_check=ok，SHA-256 与备份点一致"
+    },
+    {
+      "name": "恢复内容逐字段一致",
+      "passed": true,
+      "detail": "完整 state 与备份点相等；备份后的临时 version=3 修改未残留"
+    }
+  ],
+  "limitations": [
+    "not_docker_restart",
+    "not_public_https",
+    "not_real_zhihu_oauth",
+    "not_browser_acceptance",
+    "not_code_rollback"
+  ]
+}

@@ -72,3 +72,7 @@ AssertionError [ERR_ASSERTION]: read-only sample customers render
 A 合并并公布唯一最终 SHA 后，必须重新执行后端、证据脚本、离线评测、前端 typecheck／rules／store／build／browser、原始 UI smoke 和 C 本地就绪脚本。最终提交材料还需 B 提供对应该 SHA 的新 90 秒视频与桌面关键截图，并完成真实知乎 OAuth 内容保持验收。
 
 本报告证明候选组合可以提前暴露并定位问题，**不证明所有评审项或最终提交门已经通过**。
+
+## 4. A 侧后续处理（2026-12-07）
+
+A 已在 `c2d6e10` 修复原始 `scripts/smoke_ui.mjs`（“客户管理”三标签、只读示例、产品工作区空态），并在最终本地集成 `develop@bc67ac4` 上重跑原始脚本：**12/12 通过**。本节第 3 节记录的诊断替换不再代表待办。

@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-07T00:00:23+08:00",
+  "generatedAt": "2026-12-07T00:08:44+08:00",
   "mode": "isolated_local_app_sqlite",
-  "knowledgeSha256": "fc494e7912e126e8dfb4bdbac54ebb09a7a854a102130cc9263335188b538e27",
+  "knowledgeSha256": "d979eb166720f54604ceb97e3f91f9a707d08d7be4cd2a328da108f9a0150820",
   "knowledgeRows": 145,
-  "backupSha256": "c81e6c3226c6a2b705514ae34202e3add2b1f9e09ba1ff02fd849ed1e175b40e",
-  "preRestoreBackupSha256": "0405530a1f8b9773149c11a9ceffb210f9a3e006545284a69dc668c4afbb0199",
+  "backupSha256": "a87dcaa2c7bbb8f1c98d56809600ff748c59c0e605a55a31a1bb48a294627be9",
+  "preRestoreBackupSha256": "922bf543420eb666daa0799ebc7bf2b9b831054c2b75f143468fa2ba4ac85acb",
   "checks": [
     {
       "name": "应用启动与健康",

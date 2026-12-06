@@ -108,13 +108,6 @@ def test_stale_legacy_client_conflict_cannot_overwrite_new_fields():
     assert resume_project(project["code"])["state"] == new_state
 
 
-@pytest.mark.xfail(
-    reason=(
-        "R-C1 unresolved: save_project replaces the entire state_json, so a legacy "
-        "client using the latest optimistic-lock version can silently drop new fields"
-    ),
-    strict=True,
-)
 def test_latest_legacy_client_must_not_silently_drop_new_fields():
     legacy = deepcopy(FIXTURES["legacyState"])
     new_state = deepcopy(FIXTURES["newDraftState"])
@@ -148,3 +141,39 @@ def test_latest_legacy_client_must_not_silently_drop_new_fields():
     for field in NEW_FIELDS:
         assert workspace.get(field) == new_state["workspace"][field]
     assert workspace.get("uiV2") == new_state["workspace"]["uiV2"]
+
+
+def test_legal_empty_collections_are_not_blocked():
+    original = deepcopy(FIXTURES["newDraftState"])
+    emptied = deepcopy(original)
+    emptied["workspace"]["orders"] = []
+    emptied["workspace"]["rooms"] = []
+    emptied["workspace"]["uiV2"]["products"] = []
+    emptied["workspace"]["uiV2"]["productSuppliers"] = []
+    emptied["workspace"]["uiV2"]["productCustomers"] = []
+    with TestClient(app) as browser:
+        project = create_project(browser, original)
+        saved = save_project(browser, project, emptied, project["version"])
+    assert saved.status_code == 200
+
+
+def test_legacy_shape_cannot_drop_supplier_replies():
+    stored = deepcopy(FIXTURES["newDraftState"])
+    stored["workspace"]["uiV2"]["productSuppliers"][0]["replies"] = [
+        {
+            "id": "reply-1",
+            "excerpt": "可以寄样，费用待确认",
+            "source": "邮件",
+            "receivedOn": "",
+            "decision": "follow_up",
+            "nextQuestion": "样品费用和交期？",
+            "createdAt": "2026-12-07T01:00:00+08:00",
+        }
+    ]
+    incoming = deepcopy(stored)
+    del incoming["workspace"]["uiV2"]["productSuppliers"][0]["replies"]
+    with TestClient(app) as browser:
+        project = create_project(browser, stored)
+        saved = save_project(browser, project, incoming, project["version"])
+    assert saved.status_code == 409
+    assert saved.json()["detail"]["code"] == "VERSION_CONFLICT"

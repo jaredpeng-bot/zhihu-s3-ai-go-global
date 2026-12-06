@@ -1,6 +1,6 @@
 # 02 · 接口契约（2026-12-06 当前版）
 
-> 版本：2.4.0 · 取代 2026-11-29 的 12 接口版本（`/api/diagnose`、`/api/funnel`、`/api/agent/run` SSE 等已作废）。
+> 版本：2.4.1 · 取代 2026-11-29 的 12 接口版本（`/api/diagnose`、`/api/funnel`、`/api/agent/run` SSE 等已作废）。
 > 任何字段变更先改本文件，A 批准后版本号 +0.1，并运行 `python scripts/export_openapi.py`。
 > 前端只依赖本文件；B/C 不得自行加字段。
 
@@ -172,6 +172,7 @@
 | `products[].status` | `active` / `archived`；旧档若出现 `draft` 按未确认处理，不升级为已确认 |
 | `products[].source` | 展示用来源文本：`选品确认` / `从原确认方向导入` / `迁移关联` / 其他；不做枚举校验 |
 | `productSuppliers[].role` | `primary` / `candidate`（primary ≠ 已核验；核验状态在供应商主档） |
+| `productSuppliers[].replies[]` | 可选；`{id,excerpt,source,receivedOn,decision,nextQuestion,createdAt}`；`decision` 为 `continue/follow_up/hold`；原话与来源必填 |
 | `raws[].source`（关系） | 来源文本；`迁移关联` 表示由旧档自动建立 |
 | `orders[].productId` | 新增，可空；空 = 待关联 |
 | `uiV2.productsMigrated` | 布尔；true 表示产品链迁移已执行 |
@@ -184,6 +185,7 @@
 - 迁移只在起步已确认市场与品类时执行：生成一条 `source=从原确认方向导入` 的产品并设为 `currentProductId`；把真实（非示例）供应商/客户以 `source=迁移关联` 挂到该产品；`uiV2.productsMigrated=true`。否则产品列表为空，不拿默认值造产品。重复执行不得增殖产品/关系。
 - 示例（`sample`）记录不进入产品关系，也不进真实统计。
 - 旧对话线程保留原 id 可读；新线程带 `productId`；旧线程不强制归属某个产品。
+- 回信记录属于「产品-供应商」关系，不复制到供应商主档；旧关系缺 `replies` 按空数组读取。
 - `uiV2.acquisitionTasks[]`：获客动作清单 `{id,productId,title,done,sourceActionId,createdAt}`，每产品最多 100 项。
 - `uiV2.appliedActions[]`：已确认动作 ID，最近 100 条，用于重复确认去重。
 - `workspace.version` 仍为 2；业务实体只经 `/api/projects/*` 保存，不进 `/api/chat`。
@@ -683,6 +685,7 @@ https://openapi.zhihu.com/authorize?redirect_uri={urlencode(REDIRECT_URI)}&app_i
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
+| 2.4.1 | 2026-12-07 | 产品关系新增可选 `replies[]`；订单动作区分订单草稿与报价草稿；旧客户端整份回写保护（缺新版结构返回 409） |
 | 2.4.0 | 2026-12-07 | V3.3：新增 `monthlyBudget/cashReserve`；动作扩展客户/供应商/订单编辑与获客清单；角色新增 legal/finance/support；`facts.memoryExcerpts`；`uiV2.acquisitionTasks/appliedActions` |
 | 2.3.0 | 2026-12-06 | 产品链：`uiV2.products/productSuppliers/productCustomers`、`uiV2.currentProductId/productsMigrated`、订单 `productId`；`facts.selectionExplanation`；`ChatResponse.actions` 与 `mode_reason`；角色工具/写入权限表；`facts.context` 增加 `productId/contextVersion` |
 | 2.2.1 | 2026-12-06 | V3 口径：step 固定 1–4、`finish_step` 定义为“完成第几步”；修正正文 6 秒残留为 10 秒；批准 `facts.context` 摘要字段；订单阶段不复用 step |

@@ -32,6 +32,65 @@ def _new_code(conn) -> str:
     raise HTTPException(status_code=500, detail={"code": "CODE_GENERATION_FAILED"})
 
 
+# 旧页面拿最新版本号回写时，不能把新版 workspace 字段整份抹掉。
+# 只检查“已存在的新版结构”是否被删除或换成非法类型；合法的空数组/空对象允许。
+_PROTECTED_PATHS: tuple[tuple[tuple[str, ...], type], ...] = (
+    (("workspace", "orders"), list),
+    (("workspace", "rooms"), list),
+    (("workspace", "quoteDrafts"), (list, dict)),
+    (("workspace", "uiV2", "products"), list),
+    (("workspace", "uiV2", "productSuppliers"), list),
+    (("workspace", "uiV2", "productCustomers"), list),
+    (("workspace", "uiV2", "quoteDrafts"), (list, dict)),
+    (("workspace", "uiV2", "acquisitionTasks"), list),
+    (("workspace", "uiV2", "appliedActions"), list),
+)
+
+
+def _lookup(state: dict, path: tuple[str, ...]) -> tuple[bool, object]:
+    node: object = state
+    for key in path:
+        if not isinstance(node, dict) or key not in node:
+            return False, None
+        node = node[key]
+    return True, node
+
+
+def would_drop_workspace_fields(stored: dict, incoming: dict) -> bool:
+    """返回 True 表示这次写入会丢失/破坏已存在的新版结构。"""
+    if not isinstance(stored, dict) or not isinstance(incoming, dict):
+        return False
+    if not isinstance(stored.get("workspace"), dict):
+        return False
+    if not isinstance(incoming.get("workspace"), dict):
+        return True
+
+    for path, expected in _PROTECTED_PATHS:
+        present, _value = _lookup(stored, path)
+        if not present:
+            continue
+        incoming_present, incoming_value = _lookup(incoming, path)
+        if not incoming_present or not isinstance(incoming_value, expected):
+            return True
+
+    # 同一产品-供应商关系上已记录的回信，不能被旧页面整条关系覆盖掉。
+    _, stored_rels = _lookup(stored, ("workspace", "uiV2", "productSuppliers"))
+    _, incoming_rels = _lookup(incoming, ("workspace", "uiV2", "productSuppliers"))
+    if isinstance(stored_rels, list) and isinstance(incoming_rels, list):
+        incoming_map = {
+            (rel.get("productId"), rel.get("supplierId")): rel
+            for rel in incoming_rels
+            if isinstance(rel, dict)
+        }
+        for rel in stored_rels:
+            if not isinstance(rel, dict) or not rel.get("replies"):
+                continue
+            match = incoming_map.get((rel.get("productId"), rel.get("supplierId")))
+            if match is None or "replies" not in match:
+                return True
+    return False
+
+
 def _row_to_project(row) -> dict:
     return {
         "id": row["id"],
@@ -131,6 +190,17 @@ def save_project(project_id: str, payload: ProjectSave, request: Request):
             raise HTTPException(
                 status_code=409,
                 detail={"code": "VERSION_CONFLICT", "message": "版本不一致", "latest": latest},
+            )
+        stored_state = json.loads(row["state_json"])
+        if would_drop_workspace_fields(stored_state, payload.state):
+            latest = _public(_row_to_project(row))
+            raise HTTPException(
+                status_code=409,
+                detail={
+                    "code": "VERSION_CONFLICT",
+                    "message": "当前页面缺少新版项目字段，请更新页面后恢复项目。",
+                    "latest": latest,
+                },
             )
         stamp = now_iso()
         updated = conn.execute(

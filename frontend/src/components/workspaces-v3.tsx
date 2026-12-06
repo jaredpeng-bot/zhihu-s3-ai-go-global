@@ -822,32 +822,93 @@ export function OverviewV3({
   actions: Actions;
   engine?: TradeEngine;
 }) {
-  const next = !view.state.memory.known.includes("budget")
-    ? "profile"
-    : !view.onboarding.categoryConfirmed
-      ? "markets"
-      : !view.state.supplierId
-        ? "suppliers"
-        : !view.state.customers.length
-          ? "customers"
-          : "orders";
+  const orders = (view.state.orders || []).filter(
+    (order: any) => !order.sample,
+  );
+  const draftCount = orders.filter((order: any) => order.draft === true).length;
+  const products: any[] = view.state.uiV2?.products || [];
+  const currentProduct =
+    products.find(
+      (product: any) => product.id === view.state.uiV2?.currentProductId,
+    ) ||
+    products[0] ||
+    null;
+  const productOrders = currentProduct
+    ? orders.filter((order: any) => order.productId === currentProduct.id)
+    : [];
+  const pendingOrder = productOrders.find((order: any) =>
+    (order.nodes || []).some((node: any) => !node.done),
+  );
+  const drafts = Object.values<any>(view.state.uiV2?.quoteDrafts || {}).filter(
+    (draft: any) =>
+      !currentProduct ||
+      !draft.productId ||
+      draft.productId === currentProduct.id,
+  );
+  const productSuppliers = (view.state.uiV2?.productSuppliers || []).filter(
+    (rel: any) => currentProduct && rel.productId === currentProduct.id,
+  );
+  const profileMissing = ["budget", "time", "english", "supply", "risk"].some(
+    (key) =>
+      !view.onboarding.known.includes(key) &&
+      !Object.hasOwn(view.state.pending?.profile || {}, key),
+  );
+  const next = (() => {
+    if (view.onboarding.status === "in_progress" && profileMissing)
+      return {
+        title: "继续确认个人条件",
+        reason: "至少补齐预算、时间、英语、供应链与风险偏好，才能给出可靠方向。",
+        run: () => actions.go("profile"),
+      };
+    if (!view.onboarding.marketConfirmed || !view.onboarding.categoryConfirmed)
+      return {
+        title: "确认适合当前条件的方向",
+        reason: "市场与品类还没确认；先把硬门槛和规则理由看一遍。",
+        run: () => actions.go("markets"),
+      };
+    if (!currentProduct)
+      return {
+        title: "创建第一个产品",
+        reason: "产品是供应商、客户和订单的共同挂载点。",
+        run: () => actions.go("markets"),
+      };
+    if (pendingOrder)
+      return {
+        title: "继续处理订单 " + pendingOrder.id,
+        reason: "这笔订单还有未完成节点，优先补齐下一步。",
+        run: () => actions.open({ type: "order", id: pendingOrder.id }),
+      };
+    if (drafts.length)
+      return {
+        title: "继续完善报价草稿",
+        reason: "已有草稿仍缺供应商、成本或凭证；补齐后再决定是否创建订单。",
+        run: () => actions.quote(drafts[0].customerId),
+      };
+    if (!productSuppliers.length)
+      return {
+        title: "为「" + currentProduct.name + "」找第一家候选",
+        reason: "当前产品还没有关联供应商，先找厂并记录候选。",
+        run: () => actions.go("suppliers"),
+      };
+    if (!view.state.customers.some((customer: any) => !customer.sample))
+      return {
+        title: "记录第一位真实客户",
+        reason: "已有供应商候选，下一步是把找到的买家录入客户管理。",
+        run: () => actions.go("customers"),
+      };
+    return {
+      title: "继续跟进客户与订单",
+      reason: "主链已就绪，从当前客户或订单继续推进。",
+      run: () => actions.go("orders"),
+    };
+  })();
   return (
     <>
       <section className="surface task-surface overview-next">
         <span className="eyebrow">NEXT ACTION</span>
-        <h2>
-          {next === "profile"
-            ? "先把你的个人约束说明白。"
-            : next === "markets"
-              ? "确认适合当前条件的方向。"
-              : next === "suppliers"
-                ? "核实供应能力，再准备报价。"
-                : next === "customers"
-                  ? "把找到的客户记录下来。"
-                  : "继续跟进报价与订单。"}
-        </h2>
-        <p>每一步共享同一份项目资料。</p>
-        <Button variant="default" onClick={() => actions.go(next)}>
+        <h2>{next.title}</h2>
+        <p>{next.reason}</p>
+        <Button variant="default" onClick={next.run}>
           继续下一步
           <ArrowRight size={14} />
         </Button>
@@ -866,9 +927,10 @@ export function OverviewV3({
           </strong>
         </div>
         <div>
-          <span>已批准订单</span>
+          <span>订单记录</span>
           <strong>
-            {view.state.orders.filter((o: any) => !o.sample).length}
+            {orders.length}
+            {draftCount ? "（草稿 " + draftCount + "）" : ""}
           </strong>
         </div>
       </div>
@@ -1628,12 +1690,28 @@ export function EntityDetails({
       sample: false,
       compliance: false,
       cost: false,
-    });
+    }),
+    [replyForm, setReplyForm] = useState({
+      excerpt: "",
+      source: "",
+      receivedOn: "",
+      decision: "follow_up",
+      nextQuestion: "",
+    }),
+    [replySubmissionId, setReplySubmissionId] = useState("");
   useEffect(() => {
     setTab("overview");
     setNote(x?.note || "");
     setEvidence("");
     setChecked({ sample: false, compliance: false, cost: false });
+    setReplyForm({
+      excerpt: "",
+      source: "",
+      receivedOn: "",
+      decision: "follow_up",
+      nextQuestion: "",
+    });
+    setReplySubmissionId("");
   }, [selection.type, selection.id]);
   if (!x)
     return (
@@ -1972,6 +2050,164 @@ export function EntityDetails({
           >
             {view.state.supplierId === x.id ? "当前正式供应商" : "确认此供应商"}
           </Button>
+          {(() => {
+            const productId = view.state.uiV2?.currentProductId;
+            if (!productId)
+              return (
+                <p className="muted">
+                  先在市场与选品选择当前产品，才能记录这个产品的供应商回信。
+                </p>
+              );
+            const rel = (view.state.uiV2?.productSuppliers || []).find(
+              (item: any) =>
+                item.productId === productId && item.supplierId === x.id,
+            );
+            if (!rel)
+              return (
+                <p className="muted">
+                  这家供应商还没有关联到当前产品；请先在供应商管理里关联。
+                </p>
+              );
+            const replies = Array.isArray(rel.replies) ? rel.replies : [];
+            const labels: Record<string, string> = {
+              continue: "继续",
+              follow_up: "补问",
+              hold: "暂缓",
+            };
+            return (
+              <>
+                <h3>这个产品的回信记录</h3>
+                {replies.length ? (
+                  replies.map((reply: any) => (
+                    <div className="data-notice" key={reply.id}>
+                      <b>{labels[reply.decision] || "补问"}</b>
+                      <p>{reply.excerpt}</p>
+                      <small>
+                        来源：{reply.source}
+                        {reply.receivedOn
+                          ? " · 对方回复日期 " + reply.receivedOn
+                          : " · 回复日期未填"}
+                      </small>
+                      {reply.nextQuestion && (
+                        <p>下次补问：{reply.nextQuestion}</p>
+                      )}
+                    </div>
+                  ))
+                ) : (
+                  <p className="muted">还没有回信记录。</p>
+                )}
+                <form
+                  className="customer-form reply-form"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    try {
+                      const submissionId =
+                        replySubmissionId ||
+                        "reply-" + crypto.randomUUID().slice(0, 8);
+                      setReplySubmissionId(submissionId);
+                      engine.invoke("recordSupplierReply", {
+                        productId,
+                        supplierId: x.id,
+                        ...replyForm,
+                        submissionId,
+                      });
+                      actions.notify("回信已记录");
+                      setReplyForm({
+                        excerpt: "",
+                        source: "",
+                        receivedOn: "",
+                        decision: "follow_up",
+                        nextQuestion: "",
+                      });
+                      setReplySubmissionId("");
+                    } catch (error) {
+                      actions.notify((error as Error).message);
+                    }
+                  }}
+                >
+                  <label>
+                    对方原话摘录
+                    <textarea
+                      aria-label="回信原话"
+                      value={replyForm.excerpt}
+                      onChange={(event) =>
+                        setReplyForm({
+                          ...replyForm,
+                          excerpt: event.target.value,
+                        })
+                      }
+                      placeholder="例如：可以寄样，费用和交期还没确认"
+                    />
+                  </label>
+                  <label>
+                    来源
+                    <input
+                      aria-label="回信来源"
+                      value={replyForm.source}
+                      onChange={(event) =>
+                        setReplyForm({
+                          ...replyForm,
+                          source: event.target.value,
+                        })
+                      }
+                      placeholder="邮件 / 微信 / 平台站内信"
+                    />
+                  </label>
+                  <label>
+                    对方回复日期（未知留空）
+                    <input
+                      aria-label="回信日期"
+                      type="date"
+                      value={replyForm.receivedOn}
+                      onChange={(event) =>
+                        setReplyForm({
+                          ...replyForm,
+                          receivedOn: event.target.value,
+                        })
+                      }
+                    />
+                  </label>
+                  <label>
+                    下一步
+                    <select
+                      aria-label="回信决策"
+                      value={replyForm.decision}
+                      onChange={(event) =>
+                        setReplyForm({
+                          ...replyForm,
+                          decision: event.target.value,
+                        })
+                      }
+                    >
+                      <option value="continue">继续</option>
+                      <option value="follow_up">补问</option>
+                      <option value="hold">暂缓</option>
+                    </select>
+                  </label>
+                  <label>
+                    下次补问（可空）
+                    <input
+                      aria-label="下次补问"
+                      value={replyForm.nextQuestion}
+                      onChange={(event) =>
+                        setReplyForm({
+                          ...replyForm,
+                          nextQuestion: event.target.value,
+                        })
+                      }
+                      placeholder="例如：检测报告覆盖哪个型号、哪天出具？"
+                    />
+                  </label>
+                  <p className="inline-note">
+                    只记录原话与来源；“可寄样”不会自动变成“已验样”。
+                  </p>
+                  <Button variant="default" type="submit">
+                    记录这次回信
+                  </Button>
+                </form>
+              </>
+            );
+          })()}
           <h3>样品、合规与成本核验</h3>
           {[
             ["sample", "已核验样品"],
@@ -2091,7 +2327,11 @@ export function EntityDetails({
             <>
               <h3>批准时的报价快照</h3>
               <p>
-                {formatMoney(x.quote.price)} × {x.quote.qty}；汇率 {x.quote.fx}
+                {x.quote?.unit == null
+                  ? "单价待核验"
+                  : formatMoney(x.quote.price)}{" "}
+                × {x.quote?.qty ?? "数量待补充"}；汇率{" "}
+                {x.quote?.fx ?? "待核验"}
               </p>
               <p>来源：{x.provenance || "旧记录，来源待补充"}</p>
             </>

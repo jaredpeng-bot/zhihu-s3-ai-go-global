@@ -390,7 +390,9 @@ export function Copilot({
                       <Button
                         key={idx}
                         size="sm"
+                        disabled={!!act.disabled}
                         onClick={async () => {
+                          if (act.disabled) return;
                           if (act.requiresConfirm) {
                             setConfirmAction(act);
                             return;
@@ -413,6 +415,8 @@ export function Copilot({
                             actions?.go(act.page);
                           } else if (act.type === "focusRole" && act.role) {
                             setPinnedRole(act.role);
+                          } else if (act.type === "focusCopilot") {
+                            input.current?.focus();
                           } else if (act.type === "addChecklistItem") {
                             try {
                               engine?.invoke("applyAction", act);

@@ -64,7 +64,7 @@ try {
   await button("是，带我完成起步");
   await input(
     "向 AI 助手提问",
-    "预算5万元，全职，英语六级，没有工厂资源，风险保守",
+    "预算3万元，兼职，英语六级，没有工厂资源，风险保守",
   );
   await p.evaluate(
     `document.querySelector('[aria-label="发送给 AI 助手"]').click()`,

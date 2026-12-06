@@ -211,6 +211,15 @@ try {
     "replaced dirty project remains available as an explicit recovery draft",
   );
   await invoke("resume", originalCode);
+  for (let i = 0; i < 40; i++) {
+    s = await snapshot();
+    if (
+      s.meta.code === originalCode &&
+      s.state.pending.profile.budget === 47000
+    )
+      break;
+    await pause(100);
+  }
   // Use a separate fetch wrapper for transport cases after the auth mock.
   await p.evaluate(
     `${w}.transportBase=${w}.fetch;${w}.fetch=async(url,options)=>{if(String(url).includes('/api/chat')){await new Promise((resolve,reject)=>{const timer=setTimeout(resolve,7200);options.signal?.addEventListener('abort',()=>{clearTimeout(timer);reject(new DOMException('Aborted','AbortError'))})});return new Response(JSON.stringify({mode:'online',reply:'**已核对** FOB / MOQ',state_patch:{profile:{budget:65000}},citations:[{id:'fixture',title:'模拟引用',url:'https://example.com/evidence',date:'2026-12-06',grade:'C'}],warnings:[],finish_step:null}),{headers:{'Content-Type':'application/json'}})}return ${w}.transportBase(url,options)}`,
@@ -227,10 +236,20 @@ try {
   );
   const timeout = Date.now();
   await invoke("chat", "planner", "预算九万元", null);
+  for (let i = 0; i < 60; i++) {
+    s = await snapshot();
+    if (
+      s.chatStatus?.mode === "error" &&
+      s.state.pending.profile.budget === 65000
+    )
+      break;
+    await pause(50);
+  }
   s = await snapshot();
+  const elapsed = Date.now() - timeout;
   check(
-    Date.now() - timeout >= 9800 &&
-      Date.now() - timeout < 13000 &&
+    elapsed >= 9800 &&
+      elapsed < 16000 &&
       s.state.memory.dialogue_history.at(-1).mode === "error" &&
       s.chatStatus?.mode === "error" &&
       s.state.pending.profile.budget === 65000,
